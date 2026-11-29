@@ -26,12 +26,21 @@ static func tree_mesh(kind: int) -> ArrayMesh:
 			b.add("sphere", Transform3D(Basis.from_scale(Vector3(2.4, 1.8, 2.4)), Vector3(0, 2.2, 0)), Color(0.4, 0.62, 0.28), 0.07)
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5
-			for k in 14:
-				var a := rng.randf() * TAU
-				var y := rng.randf_range(1.6, 2.8)
-				var p := Vector3(cos(a) * 1.05, y, sin(a) * 1.05)
-				b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.13), p), Color(0.85, 0.2, 0.18), 0.05)
-	return b.commit()
+			# jablka sedí na vrcholech hranaté koruny (elipsoid 2,4 × 1,8 m kolem y = 2,2),
+			# kde koule vystupuje nejvíc – napůl zapuštěná, nikdy ve vzduchu
+			var spots := {}
+			for v: Vector3 in MeshBuilder._unit("sphere")[Mesh.ARRAY_VERTEX]:
+				if v.y > -0.42 and v.y < 0.3 and Vector2(v.x, v.z).length() > 0.2:
+					spots[Vector3i(roundi(v.x * 100), roundi(v.y * 100), roundi(v.z * 100))] = v
+			var keys := spots.keys()
+			keys.sort()
+			for k in mini(16, keys.size()):
+				var v: Vector3 = spots[keys.pop_at(rng.randi() % keys.size())]
+				var p := Vector3(v.x * 2.4, v.y * 1.8, v.z * 2.4) * 0.97 + Vector3(0, 2.2, 0)
+				b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.15), p), Color(0.85, 0.2, 0.18), 0.05)
+	var m := b.commit()
+	m.set_meta("tree_kind", kind)
+	return m
 
 
 static func bush_mesh(kind: int) -> ArrayMesh:
@@ -187,3 +196,46 @@ static func multimesh(parent: Node, mesh: Mesh, xforms: Array, shadows: bool = t
 		mmi.material_override = foliage_mat(foliage)
 	parent.add_child(mmi)
 	return mmi
+
+
+## Stojí by strom (lokální pozice v area, měřítko s) před některým omyvatelným oknem?
+## Hlídá korunu (poloměr ~1,4 m × s, výška ~5 m × s) v pásu před sklem.
+static func blocks_window(area: Node3D, local: Vector3, s: float = 1.0) -> bool:
+	var gp := area.to_global(local)
+	var crown_r := 1.4 * s
+	var top := gp.y + 5.0 * s
+	for id in WindowRegistry.windows:
+		var w: CleanableWindow = WindowRegistry.windows[id]
+		if not is_instance_valid(w):
+			continue
+		var wb := w.global_transform.basis
+		var wc := w.global_position
+		if wc.y - w.glass_size.y * 0.5 > top:
+			continue
+		var n := Vector3(wb.z.x, 0, wb.z.z)
+		var t := Vector3(wb.x.x, 0, wb.x.z)
+		if n.length_squared() < 0.01:
+			continue  # vodorovné sklo (střešní okno)
+		n = n.normalized()
+		t = t.normalized()
+		var d := Vector3(gp.x - wc.x, 0, gp.z - wc.z)
+		var along := d.dot(n)
+		var lateral := absf(d.dot(t)) - w.glass_size.x * 0.5
+		if along > -0.3 and along < crown_r + 3.5 and lateral < crown_r + 0.4:
+			return true
+	return false
+
+
+## Nejbližší místo podél slide (max ±max_shift m), kde strom nezakrývá okno, nebo null.
+static func clear_spot(area: Node3D, local: Vector3, s: float, slide: Vector3, max_shift: float) -> Variant:
+	if not blocks_window(area, local, s):
+		return local
+	var step := 0.5
+	var k := 1
+	while k * step <= max_shift:
+		for sg: float in [1.0, -1.0]:
+			var p := local + slide * (sg * k * step)
+			if not blocks_window(area, p, s):
+				return p
+		k += 1
+	return null

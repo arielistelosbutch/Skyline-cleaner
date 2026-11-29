@@ -1,6 +1,6 @@
 shader_type spatial;
 // Stromy, keře, tráva a květiny s barvami podle ročního období (globální
-// parametry nastavuje Atmosphere) a houpáním ve větru (u trávy a květin).
+// parametry nastavuje Atmosphere) a houpáním ve větru (tráva, květiny i koruny stromů).
 render_mode cull_disabled;
 
 global uniform float season_spring;
@@ -11,10 +11,13 @@ global uniform float wind_strength;
 // 0 = strom/keř, 1 = tráva, 2 = květiny (v zimě zmizí pod sněhem), 3 = kopce v dálce
 uniform int kind = 0;
 uniform float sway = 0.0;
+// houpání korun stromů (jen kind 0; keře jsou nízko, takže se nehýbou)
+uniform float crown_sway = 0.09;
 
 varying vec3 inst_pos;
 varying float leaf;
 varying float conifer;
+varying float fruit;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -23,6 +26,7 @@ void vertex() {
 	vec3 c = COLOR.rgb;
 	leaf = smoothstep(0.02, 0.1, c.g - max(c.r, c.b));
 	conifer = smoothstep(0.58, 0.66, c.b / max(c.g, 0.01)) * leaf;
+	fruit = step(0.7, c.r) * step(c.g, 0.3) * step(c.b, 0.3);
 	if (kind == 2) {
 		// květiny v zimě pod sněhem, na podzim jich ubývá
 		VERTEX *= max(0.0, 1.0 - season_winter * 1.2 - season_autumn * 0.4);
@@ -37,11 +41,25 @@ void vertex() {
 		VERTEX.x += w * sway * h * h * (0.6 + wind_strength);
 		VERTEX.z += w * sway * h * h * 0.4 * (0.6 + wind_strength);
 	}
+	if (kind == 0 && crown_sway > 0.0) {
+		// koruna se pomalu kolébá, kmen dole stojí; každý strom má jinou fázi
+		float k = smoothstep(1.0, 4.0, VERTEX.y);
+		float ph = inst_pos.x * 0.29 + inst_pos.z * 0.41;
+		float gust = 0.55 + wind_strength * 1.6;
+		float wx = sin(TIME * 0.9 + ph) * 0.7 + sin(TIME * 1.7 + ph * 1.3 + VERTEX.y * 0.6) * 0.3;
+		float wz = sin(TIME * 0.7 + ph * 0.8 + 1.3) * 0.6 + sin(TIME * 2.1 + ph) * 0.2;
+		VERTEX.x += wx * crown_sway * k * gust;
+		VERTEX.z += wz * crown_sway * k * gust * 0.7;
+	}
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb;
 	float r = hash(inst_pos.xz);
+	// jablka dozrávají v létě a na podzim, v zimě a na jaře na stromě nejsou
+	if (fruit > 0.5 && season_winter + season_spring > 0.35 + r * 0.3) {
+		discard;
+	}
 	float decid = leaf * (1.0 - conifer);
 	// jaro: svěží světlejší zeleň
 	c = mix(c, c * vec3(1.05, 1.12, 0.9) + vec3(0.03, 0.04, 0.0), season_spring * leaf);

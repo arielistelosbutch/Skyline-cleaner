@@ -713,7 +713,16 @@ func _greenery() -> void:
 			var p := Vector2(x + s * 3.5, s * 7.3)
 			if _excluded(p, 0.3):
 				continue
-			trees[0 if (x / 14) % 2 == 0 else 2].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.85, 1.1)), Vector3(p.x, 0, p.y)))
+			var rot := _rng.randf() * TAU
+			var sc := _rng.randf_range(0.85, 1.1)
+			# strom nesmí stát přímo před oknem – posune se podél chodníku mezi okna
+			var spot = Nature.clear_spot(self, Vector3(p.x, 0, p.y), sc, Vector3.RIGHT, 3.0)
+			if spot == null:
+				continue
+			p = Vector2(spot.x, spot.z)
+			if _excluded(p, 0.3):
+				continue
+			trees[0 if (x / 14) % 2 == 0 else 2].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), Vector3(p.x, 0, p.y)))
 			_tree_collider(Vector3(p.x, 0, p.y))
 	# zahrady a okraj čtvrti
 	var area := Rect2(-115, -62, 230, 124)
@@ -722,7 +731,7 @@ func _greenery() -> void:
 	while placed < 120 and tries < 4000:
 		tries += 1
 		var p := Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
-		if _excluded(p, 2.5) or absf(p.y) < 9.0:
+		if _excluded(p, 2.5) or absf(p.y) < 9.0 or Nature.blocks_window(self, Vector3(p.x, 0, p.y), 1.3):
 			continue
 		var kind := _rng.randi() % 4
 		trees[kind].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.3)), Vector3(p.x, 0, p.y)))

@@ -58,6 +58,8 @@ func _run() -> void:
 		get_tree().quit(0)
 		return
 
+	_check_trees_clear_of_windows()
+
 	_check(WindowRegistry.windows.size() == 529, "registrováno 529 omyvatelných oken – základna 3 + vesnice 74 + Předměstí 62 + město 102 + Velkoměsto 288 (%d)" % WindowRegistry.windows.size())
 	var c := ContractManager.get_contract("novak_bungalow")
 	_check(c != null, "zakázka Bungalov Novákových načtena")
@@ -1538,6 +1540,24 @@ func _etapa4_tools(player: Player) -> void:
 
 # ------------------------------------------------------------------ snímky
 
+## Žádný strom (v žádné oblasti) nestojí přímo před omyvatelným oknem.
+func _check_trees_clear_of_windows() -> void:
+	var total := 0
+	var per := {}
+	var bad := []
+	for n in get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		if mmi.multimesh == null or mmi.multimesh.mesh == null or not mmi.multimesh.mesh.has_meta("tree_kind"):
+			continue
+		for i in mmi.multimesh.instance_count:
+			var xf := mmi.multimesh.get_instance_transform(i)
+			total += 1
+			per[mmi.get_parent().name] = per.get(mmi.get_parent().name, 0) + 1
+			if Nature.blocks_window(mmi, xf.origin, xf.basis.x.length()):
+				bad.append(mmi.to_global(xf.origin))
+	_check(total > 300 and bad.is_empty(), "stromy nestojí před okny (%d stromů %s, před oknem %d: %s)" % [total, str(per), bad.size(), str(bad.slice(0, 4))])
+
+
 func _shots(player: Player) -> void:
 	var ui: UIRoot = main.ui
 	ui.hud.visible = true
@@ -1546,6 +1566,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "fb":
 		await _shots_fb(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "strom":
+		await _shots_strom(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "fix2":
 		await _shots_fix2(player)
@@ -4369,6 +4392,43 @@ func _shots_kik(player: Player) -> void:
 
 
 ## Snímky oprav po druhém testu (CLEARVIEW_SET=fix2): tablet-obchod, skleník.
+## Stromy v květináčích, jablka, houpání korun a auta s čelním/zadním sklem (2026-11-29).
+func _shots_strom(player: Player) -> void:
+	GameState.clock = 11.0
+	GameState.day = 2
+	GameState.level = 18
+	main.world.travel(City.AREA_ID, player)
+	_look(player, City.ORIGIN + Vector3(-20, 0.02, 6.6), City.ORIGIN + Vector3(-34, 1.5, 9.0))
+	await _frames(30)
+	await _shot("s_mesto_ulice")
+	_look(player, City.ORIGIN + Vector3(-8, 0.02, 22.0), City.ORIGIN + Vector3(-11, 1.2, 13.0))
+	await _frames(20)
+	await _shot("s_mesto_namesti")
+	_look(player, City.ORIGIN + Vector3(-15.5, 0.02, 7.4), City.ORIGIN + Vector3(-19, 0.8, 4.9))
+	await _frames(20)
+	await _shot("s_auto_predek")
+	_look(player, City.ORIGIN + Vector3(-23.0, 0.02, 7.2), City.ORIGIN + Vector3(-19, 0.8, 4.9))
+	await _frames(20)
+	await _shot("s_auto_zadek")
+	main.world.travel("velkomesto", player)
+	_look(player, Metropolis.ORIGIN + Vector3(-30, 0.02, 4.0), Metropolis.ORIGIN + Vector3(-44, 1.5, 10.0))
+	await _frames(30)
+	await _shot("s_horizont_ulice")
+	main.world.travel(Suburb.AREA_ID, player)
+	_look(player, Suburb.ORIGIN + Vector3(-30, 0.02, 0.0), Suburb.ORIGIN + Vector3(-45, 2.0, -9.0))
+	await _frames(30)
+	await _shot("s_predmesti")
+	main.world.travel("venkov", player)
+	_look(player, Vector3(20.0, 0.02, -29.5), Vector3(14.0, 2.2, -24.0))
+	await _frames(30)
+	await _shot("s_jablon")
+	_look(player, Vector3(15.6, 0.02, -26.2), Vector3(14.0, 2.0, -24.0))
+	await _frames(20)
+	await _shot("s_jablon_zblizka")
+	await _frames(15)
+	await _shot("s_jablon_zblizka_vitr")
+
+
 func _shots_fix2(player: Player) -> void:
 	var ui: UIRoot = main.ui
 	GameState.clock = 11.0

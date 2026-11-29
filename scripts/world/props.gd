@@ -7,8 +7,7 @@ extends RefCounted
 static func car(b: MeshBuilder, xf: Transform3D, color: Color) -> void:
 	var dark := Color(0.12, 0.12, 0.13)
 	b.add_box(Vector3(1.75, 0.55, 4.0), xf * Vector3(0, 0.6, 0), color, xf.basis)
-	b.add_box(Vector3(1.6, 0.5, 2.1), xf * Vector3(0, 1.1, -0.2), color.lightened(0.05), xf.basis)
-	b.add_box(Vector3(1.62, 0.38, 2.0), xf * Vector3(0, 1.1, -0.2), Color(0.2, 0.26, 0.3), xf.basis, 0.0)
+	_car_cabin(b, xf, color.lightened(0.05))
 	b.add_box(Vector3(1.8, 0.14, 4.05), xf * Vector3(0, 0.38, 0), dark, xf.basis)
 	for sx: int in [-1, 1]:
 		for sz: int in [-1, 1]:
@@ -21,6 +20,109 @@ static func car(b: MeshBuilder, xf: Transform3D, color: Color) -> void:
 	for sx: int in [-1, 1]:
 		b.add_box(Vector3(0.3, 0.14, 0.05), xf * Vector3(sx * 0.6, 0.68, 2.0), Color(1.0, 0.97, 0.85), xf.basis, 0.0)
 		b.add_box(Vector3(0.3, 0.12, 0.05), xf * Vector3(sx * 0.6, 0.7, -2.0), Color(0.85, 0.15, 0.12), xf.basis, 0.0)
+
+
+## Kabina auta: šikmé čelní a zadní sklo, boční okna se sloupkem uprostřed (předek v +Z).
+static func _car_cabin(b: MeshBuilder, xf: Transform3D, color: Color) -> void:
+	var glass := Color(0.2, 0.26, 0.3)
+	const Y0 := 0.87
+	const Y1 := 1.36
+	const ZF0 := 0.95  # spodek čelního skla (konec kapoty)
+	const ZF1 := 0.3   # přední hrana střechy
+	const ZB1 := -0.85 # zadní hrana střechy
+	const ZB0 := -1.3  # spodek zadního skla
+	const W0 := 0.8    # poloviční šířka dole
+	const W1 := 0.7    # poloviční šířka u střechy
+	var p := func(x: float, y: float, z: float) -> Vector3: return xf * Vector3(x, y, z)
+	var front := [p.call(-W0, Y0, ZF0), p.call(W0, Y0, ZF0), p.call(W1, Y1, ZF1), p.call(-W1, Y1, ZF1)]
+	var rear := [p.call(W0, Y0, ZB0), p.call(-W0, Y0, ZB0), p.call(-W1, Y1, ZB1), p.call(W1, Y1, ZB1)]
+	var roof := [p.call(-W1, Y1, ZF1), p.call(W1, Y1, ZF1), p.call(W1, Y1, ZB1), p.call(-W1, Y1, ZB1)]
+	var up := xf.basis * Vector3.UP
+	_quad(b, roof, color, up)
+	_quad(b, front, color, xf.basis * Vector3(0, 0.8, 1))
+	_quad(b, rear, color, xf.basis * Vector3(0, 0.8, -1))
+	# sklo jen o kousek před plochou kabiny, s rámem v barvě auta
+	_quad(b, _inset(front, 0.09, 0.1, xf.basis * Vector3(0, 0.8, 1).normalized() * 0.008), glass, xf.basis * Vector3(0, 0.8, 1))
+	_quad(b, _inset(rear, 0.1, 0.1, xf.basis * Vector3(0, 0.8, -1).normalized() * 0.008), glass, xf.basis * Vector3(0, 0.8, -1))
+	for sx: float in [-1.0, 1.0]:
+		var side := [p.call(sx * W0, Y0, ZB0), p.call(sx * W0, Y0, ZF0), p.call(sx * W1, Y1, ZF1), p.call(sx * W1, Y1, ZB1)]
+		var out := xf.basis * Vector3(sx, 0.1, 0)
+		_quad(b, side, color, out)
+		var off := out.normalized() * 0.008
+		# dvě boční okna, mezi nimi sloupek
+		for part: Vector2 in [Vector2(0.06, 0.47), Vector2(0.53, 0.94)]:
+			var q := []
+			for uv: Vector2 in [Vector2(part.x, 0.18), Vector2(part.y, 0.18), Vector2(part.y, 0.9), Vector2(part.x, 0.9)]:
+				q.append(_bilerp(side, uv.x, uv.y) + off)
+			_quad(b, q, glass, out)
+
+
+static func _quad(b: MeshBuilder, q: Array, color: Color, hint: Vector3) -> void:
+	b.add_tri(q[0], q[1], q[2], color, hint)
+	b.add_tri(q[0], q[2], q[3], color, hint)
+
+
+## Bod čtyřúhelníku [a, b, c, d] (a–b spodní hrana, d–c horní) v souřadnicích u, v z 0..1.
+static func _bilerp(q: Array, u: float, v: float) -> Vector3:
+	var lo: Vector3 = (q[0] as Vector3).lerp(q[1], u)
+	var hi: Vector3 = (q[3] as Vector3).lerp(q[2], u)
+	return lo.lerp(hi, v)
+
+
+## Čtyřúhelník zmenšený o mu (do stran) a mv (nahoru/dolů) jako díl rozměru, posunutý o off.
+static func _inset(q: Array, mu: float, mv: float, off: Vector3) -> Array:
+	return [_bilerp(q, mu, mv) + off, _bilerp(q, 1.0 - mu, mv) + off, _bilerp(q, 1.0 - mu, 1.0 - mv) + off, _bilerp(q, mu, 1.0 - mv) + off]
+
+
+const PLANTER_SIZE := 1.6
+const PLANTER_H := 0.5
+
+
+## Městský květináč pro strom: betonová vana s dřevěným lemem na sezení, hlína
+## a pár květin kolem kmene. Strom se pak staví na výšku PLANTER_H - 0,08.
+static func tree_planter(b: MeshBuilder, body: StaticBody3D, pos: Vector3, rng: RandomNumberGenerator) -> void:
+	var s := PLANTER_SIZE
+	var h := PLANTER_H
+	var concrete := Color(0.72, 0.7, 0.66)
+	var wood := Color(0.62, 0.43, 0.27)
+	var soil := Color(0.3, 0.22, 0.16)
+	const WALL := 0.14
+	# čtyři stěny (vana je dutá, hlína je o kus níž než okraj)
+	for k in 4:
+		var horiz := k < 2
+		var sg := -1.0 if k % 2 == 0 else 1.0
+		var size := Vector3(s, h, WALL) if horiz else Vector3(WALL, h, s - WALL * 2.0)
+		var off := Vector3(0, h * 0.5, sg * (s - WALL) * 0.5) if horiz else Vector3(sg * (s - WALL) * 0.5, h * 0.5, 0)
+		b.add_box(size, pos + off, concrete, Basis.IDENTITY, 0.04)
+		# dřevěný lem přes horní hranu, o kousek širší než stěna
+		var lsize := Vector3(s + 0.06, 0.06, WALL + 0.12) if horiz else Vector3(WALL + 0.12, 0.06, s - WALL * 2.0 - 0.12)
+		var loff := Vector3(0, h + 0.03, sg * (s - WALL) * 0.5) if horiz else Vector3(sg * (s - WALL) * 0.5, h + 0.03, 0)
+		b.add_box(lsize, pos + loff, wood, Basis.IDENTITY, 0.05)
+	b.add_box(Vector3(s - WALL * 2.0, 0.05, s - WALL * 2.0), pos + Vector3(0, h - 0.1, 0), soil, Basis.IDENTITY, 0.06)
+	# kytičky a trs trávy v rozích
+	var fcols := [Color(0.95, 0.4, 0.45), Color(0.98, 0.82, 0.3), Color(0.72, 0.5, 0.92), Color(1, 1, 1)]
+	for c in 4:
+		var cx := (0.44 if c % 2 == 0 else -0.44)
+		var cz := (0.44 if c < 2 else -0.44)
+		var cp := pos + Vector3(cx, h - 0.07, cz)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.3, 0.2, 0.3)), cp + Vector3(0, 0.06, 0)), Color(0.34, 0.56, 0.28), 0.08)
+		for f in 3:
+			var fp := cp + Vector3(rng.randf_range(-0.1, 0.1), 0.16, rng.randf_range(-0.1, 0.1))
+			b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.08), fp), fcols[(c + f) % fcols.size()], 0.04)
+	if body:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(s, h + 0.06, s)
+		cs.shape = box
+		cs.position = pos + Vector3(0, (h + 0.06) * 0.5, 0)
+		body.add_child(cs)
+		var tc := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.25
+		cyl.height = 3.0
+		tc.shape = cyl
+		tc.position = pos + Vector3(0, h + 1.5, 0)
+		body.add_child(tc)
 
 
 static func picket_fence(b: MeshBuilder, body: StaticBody3D, a: Vector3, c: Vector3, color: Color, gate_at: float = -1.0, gate_w: float = 1.2) -> void:
