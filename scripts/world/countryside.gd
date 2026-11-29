@@ -941,7 +941,7 @@ func _nature() -> void:
 	while placed < 240 and tries < 6000:
 		tries += 1
 		var p := Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
-		if _excluded(p, 2.5):
+		if _excluded(p, 2.5) or Nature.blocks_window(self, Vector3(p.x, terrain_h(p.x, p.y), p.y), 1.35):
 			continue
 		# hustěji dál od silnice, řidčeji ve vesnici
 		if absf(p.y) < 25.0 and absf(p.x) < 90.0 and _rng.randf() < 0.65:

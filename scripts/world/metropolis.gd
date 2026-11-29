@@ -597,20 +597,24 @@ func _greenery() -> void:
 					near_door = true
 			if near_door:
 				continue
-			trees.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.7, 0.9)), Vector3(p.x, 0, p.y)))
-			var cs := CollisionShape3D.new()
-			var cyl := CylinderShape3D.new()
-			cyl.radius = 0.25
-			cyl.height = 3.0
-			cs.shape = cyl
-			cs.position = Vector3(p.x, 1.5, p.y)
-			_static.add_child(cs)
+			var rot := _rng.randf() * TAU
+			var sc := _rng.randf_range(0.7, 0.9)
+			# strom nesmí stát přímo před oknem (výlohou) – jinak se vynechá
+			if Nature.blocks_window(self, Vector3(p.x, 0, p.y), sc):
+				continue
+			_planted_tree(trees, p, rot, sc)
 	if not trees.is_empty():
 		Nature.multimesh(self, Nature.tree_mesh(1), trees, true, [], 0)
 	var plaza := []
 	for p: Vector2 in [Vector2(-11, 14), Vector2(11, 14), Vector2(-11, 30), Vector2(11, 30)]:
-		plaza.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(p.x, 0, p.y)))
+		_planted_tree(plaza, p, _rng.randf() * TAU, 1.0)
 	Nature.multimesh(self, Nature.tree_mesh(0), plaza, true, [], 0)
+
+
+## Strom v městském květináči (viz Props.tree_planter).
+func _planted_tree(list: Array, p: Vector2, rot: float, sc: float) -> void:
+	Props.tree_planter(_deco, _static, Vector3(p.x, 0, p.y), _rng)
+	list.append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), Vector3(p.x, Props.PLANTER_H - 0.08, p.y)))
 
 
 ## Panorama velkoměsta v pozadí (bez přístupu): dva prstence věží – zrcadlové skleněné

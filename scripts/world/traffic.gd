@@ -144,6 +144,7 @@ static func _bus(b: MeshBuilder) -> void:
 	for s: float in [-1.0, 1.0]:
 		b.add_box(Vector3(0.04, 1.0, 9.6), Vector3(s * 1.26, 2.3, -0.4), glass, Basis.IDENTITY, 0.0)
 	b.add_box(Vector3(2.2, 1.2, 0.04), Vector3(0, 2.2, 5.51), glass, Basis.IDENTITY, 0.0)
+	b.add_box(Vector3(2.2, 1.0, 0.04), Vector3(0, 2.3, -5.51), glass, Basis.IDENTITY, 0.0)
 	b.add_box(Vector3(2.52, 0.12, 11.02), Vector3(0, 3.0, 0), Color(0.95, 0.95, 0.93))
 	b.add_box(Vector3(1.6, 0.3, 0.05), Vector3(0, 2.9, 5.53), Color(0.1, 0.1, 0.1), Basis.IDENTITY, 0.0)
 	for z: float in [-3.6, 3.4]:

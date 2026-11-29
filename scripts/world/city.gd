@@ -595,6 +595,13 @@ func _greenery() -> void:
 	for x in range(-100, 101, 12):
 		for s: float in [-1.0, 1.0]:
 			var p := Vector2(x + s * 4.0, s * 8.2)
+			var rot := _rng.randf() * TAU
+			var sc := _rng.randf_range(0.75, 0.95)
+			# strom nesmí stát přímo před oknem – posune se podél chodníku mezi okna
+			var spot = Nature.clear_spot(self, Vector3(p.x, 0, p.y), sc, Vector3.RIGHT, 3.0)
+			if spot == null:
+				continue
+			p = Vector2(spot.x, spot.z)
 			if _excluded(p, 0.3) and absf(p.y) < 7.0:
 				continue
 			var hit := false
@@ -606,20 +613,19 @@ func _greenery() -> void:
 					hit = true
 			if hit:
 				continue
-			trees[1 if (x / 12) % 2 == 0 else 3].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.75, 0.95)), Vector3(p.x, 0, p.y)))
-			var cs := CollisionShape3D.new()
-			var cyl := CylinderShape3D.new()
-			cyl.radius = 0.25
-			cyl.height = 3.0
-			cs.shape = cyl
-			cs.position = Vector3(p.x, 1.5, p.y)
-			_static.add_child(cs)
+			_planted_tree(trees[1 if (x / 12) % 2 == 0 else 0], p, rot, sc)
 	# stromy na náměstí
 	for p: Vector2 in [Vector2(-11, 13), Vector2(12, 13), Vector2(-11, 31), Vector2(12, 31)]:
-		trees[0].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(p.x, 0, p.y)))
+		_planted_tree(trees[0], p, _rng.randf() * TAU, 1.0)
 	for k in 4:
 		if not trees[k].is_empty():
 			Nature.multimesh(self, Nature.tree_mesh(k), trees[k], true, [], 0)
+
+
+## Strom v městském květináči (viz Props.tree_planter).
+func _planted_tree(list: Array, p: Vector2, rot: float, sc: float) -> void:
+	Props.tree_planter(_deco, _static, Vector3(p.x, 0, p.y), _rng)
+	list.append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * sc), Vector3(p.x, Props.PLANTER_H - 0.08, p.y)))
 
 
 func _skyline() -> void:
