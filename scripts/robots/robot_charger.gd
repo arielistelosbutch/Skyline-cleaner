@@ -63,7 +63,7 @@ func _ready() -> void:
 	lbl.outline_size = 6
 	lbl.modulate = Color.WHITE
 	lbl.outline_modulate = Color(0.15, 0.3, 0.45)
-	lbl.position = Vector3(0, 1.67, 0.07)
+	lbl.position = Vector3(0, 1.67, 0.08)   # před modrým pruhem (jeho čelo je v z = 0,07 – dřív se prolínaly)
 	add_child(lbl)
 	refresh_title()
 

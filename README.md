@@ -241,6 +241,25 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 - **Režim Perfekcionista** (Nastavení): okno je hotové až na 99,5 % a samo se nedočistí, zakázky ale platí o 15 % víc.
   Roboti a drony dočišťují jako dřív.
 
+### Vánoční vila v Cesmínové ulici (8. 12.)
+- **Nové místo** (`scripts/world/xmas_street.gd`, `AREA_ID cesminova`, od úrovně 5): vánoční autobus
+  z návsi (zelený jízdní řád) nebo dodávka z tabletu. Velká cihlová vila v koloniálním stylu s křídly,
+  portikem, vikýři a dvěma komíny; jedna zakázka `vd_vila` na 15 oken průčelí.
+- Dovnitř se nechodí, ale za umytými okny jsou vánoční pokoje: obývák se stromkem, krbem a punčochami,
+  hala se schodištěm s červeným kobercem, červená jídelna s lustrem, zelená pracovna, zimní zahrada,
+  ložnice v patře. Tapety (`shaders/wallpaper.gdshader`), zelené závěsy, věnce; v noci se rozsvítí.
+- Cihly: `shaders/brick.gdshader` (z dálky se slijí, bez moaré). HouseBuilder umí `wall_material`,
+  `roof: "none"` a `backdrop: false`.
+
+### Opravy z hraní Etapy 9 (8. 12.)
+- Chodci mají kolena a lokty, oblečení podle ročního období (léto tričko a kšiltovka, jaro/podzim
+  bunda a šála, zima kabát a kulich), vlasy a kulich už neprolínají hlavou. Cyklisté šlapou v kolenou.
+- Keře nerostou na cestičkách (každá cesta/dlažba na vsi je vyloučená z výsadby).
+- Noční okna vzdálených mrakodrapů: rámy, svícení po skupinách, z dálky plynulý průměr místo šumu.
+- Nápis na nabíjecím stojanu robotů se neprolíná s pruhem.
+- Přerušená zakázka, jejíž okna mezitím umyl robot/dron/jiná zakázka, se po přijetí znovu zašpiní,
+  takže kompas i šipky ▼ zase ukazují cestu.
+
 ### Živý svět (Etapa 9)
 - **Chodci, pejskaři a cyklisté** (`scripts/world/pedestrians.gd`): po chodnících všech oblastí chodí lidé,
   někteří venčí psa na vodítku. Překážkám a hráči se vyhnou nebo počkají, na konci ulice se otočí.

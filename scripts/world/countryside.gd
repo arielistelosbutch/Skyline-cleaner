@@ -23,6 +23,7 @@ var ladders: Array[Ladder] = []
 var suburb: Suburb
 var city: City
 var metropolis: Metropolis
+var xmas: XmasStreet
 var base: CompanyBase
 var sun: DirectionalLight3D
 var weather: Weather
@@ -110,8 +111,8 @@ func _ready() -> void:
 
 
 ## Počet oblastí, které se staví zvlášť (Předměstí, Město, Velkoměsto).
-const AREA_STEPS := 3
-const AREA_LABELS := ["Předměstí Javorov", "Město Brodec", "Velkoměsto Horizont"]
+const AREA_STEPS := 4
+const AREA_LABELS := ["Předměstí Javorov", "Město Brodec", "Velkoměsto Horizont", "Cesmínová ulice"]
 ## true = oblasti postaví volající po krocích přes build_area().
 var defer_areas := false
 ## Během zahřívání shaderů kamera menu nekrouží (řídí ji main.gd).
@@ -141,6 +142,11 @@ func build_area(k: int) -> void:
 			metropolis = Metropolis.new()
 			metropolis.name = "Metropolis"
 			add_child(metropolis)
+		3:
+			# Vánoční výlet – Cesmínová ulice s vilou (daleko na sever).
+			xmas = XmasStreet.new()
+			xmas.name = "XmasStreet"
+			add_child(xmas)
 
 
 func _process(delta: float) -> void:
@@ -301,6 +307,9 @@ func terrain_h(x: float, z: float) -> float:
 
 func _strip(b: MeshBuilder, x0: float, z0: float, x1: float, z1: float, y: float, color: Color, thick: float = 0.04) -> void:
 	b.add_box(Vector3(absf(x1 - x0), thick, absf(z1 - z0)), Vector3((x0 + x1) * 0.5, y - thick * 0.5, (z0 + z1) * 0.5), color, Basis.IDENTITY, 0.0)
+	# cesty, chodníky a dlažba: tady neroste keř, strom ani tráva (tenké čáry přeskočit)
+	if thick >= 0.02:
+		_exclude_rect(x0, z0, x1, z1)
 
 
 func _roads() -> void:
@@ -907,14 +916,19 @@ func _street_props() -> void:
 	pb.add_box(Vector3(0.5, 0.65, 0.05), Vector3(bx + 3.6, 1.7, -5.55), Color(0.85, 0.3, 0.25))
 	pb.add_box(Vector3(0.08, 2.2, 0.08), Vector3(bx + 4.8, 1.1, -5.6), Color(0.5, 0.5, 0.52))
 	pb.add_box(Vector3(0.5, 0.65, 0.05), Vector3(bx + 4.8, 1.7, -5.55), Color(0.2, 0.45, 0.75))
+	pb.add_box(Vector3(0.08, 2.2, 0.08), Vector3(bx + 6.0, 1.1, -5.6), Color(0.5, 0.5, 0.52))
+	pb.add_box(Vector3(0.5, 0.65, 0.05), Vector3(bx + 6.0, 1.7, -5.55), Color(0.15, 0.5, 0.25))
 	pb.to_instance(self, "BusPosts")
+	var bus_xmas := SimpleInteractable.create("[E] Vánoční autobus do Cesmínové ulice (zakázka od úrovně %d)" % XmasStreet.UNLOCK_LEVEL, func(p): bus_travel(XmasStreet.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 6.0, 1.1, -5.6))
+	bus_xmas.name = "BusStopVillageXmas"
+	add_child(bus_xmas)
 	var bus_metro := SimpleInteractable.create("[E] Autobus do Velkoměsta Horizont (zakázky od úrovně %d)" % Metropolis.UNLOCK_LEVEL, func(p): bus_travel(Metropolis.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 4.8, 1.1, -5.6))
 	bus_metro.name = "BusStopVillageMetro"
 	add_child(bus_metro)
 	var bus_city := SimpleInteractable.create("[E] Autobus do Brodce – Město (zakázky od úrovně %d)" % City.UNLOCK_LEVEL, func(p): bus_travel(City.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 3.6, 1.1, -5.6))
 	bus_city.name = "BusStopVillageCity"
 	add_child(bus_city)
-	for lt: Array in [["Javorov", bx + 2.4], ["Brodec", bx + 3.6], ["Horizont", bx + 4.8]]:
+	for lt: Array in [["Javorov", bx + 2.4], ["Brodec", bx + 3.6], ["Horizont", bx + 4.8], ["Cesmínová", bx + 6.0]]:
 		var tl := Label3D.new()
 		tl.text = lt[0]
 		tl.font_size = 22
@@ -979,7 +993,8 @@ func _nature() -> void:
 		var xfs := []
 		for i in 45:
 			var p := Vector2(_rng.randf_range(-110, 110), _rng.randf_range(-60, 28))
-			if _excluded(p, 0.8):
+			# keř má poloměr až ~0,9 m – s rezervou, ať nepřesahuje na cestičky
+			if _excluded(p, 1.3):
 				continue
 			xfs.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.7, 1.3)), Vector3(p.x, terrain_h(p.x, p.y) - 0.05, p.y)))
 		Nature.multimesh(self, Nature.bush_mesh(kind), xfs, true, [], 0)
@@ -1341,6 +1356,8 @@ func stop_point(area: String) -> Vector3:
 		return Metropolis.ORIGIN + Metropolis.ARRIVE
 	if area == City.AREA_ID:
 		return City.ORIGIN + City.ARRIVE
+	if area == XmasStreet.AREA_ID:
+		return XmasStreet.ORIGIN + XmasStreet.ARRIVE
 	return Vector3(BUS_X + 3.1, 0.05, -4.4)
 
 
@@ -1352,6 +1369,8 @@ func stop_lane_z(area: String) -> float:
 		return Metropolis.ORIGIN.z - 2.4
 	if area == City.AREA_ID:
 		return City.ORIGIN.z - 2.75
+	if area == XmasStreet.AREA_ID:
+		return XmasStreet.ORIGIN.z - 2.0
 	return -1.5
 
 
@@ -1366,6 +1385,9 @@ func _travel_allowed(area: String) -> bool:
 		return false
 	if area == City.AREA_ID and GameState.level < City.UNLOCK_LEVEL:
 		Events.toast("Ve městě zatím nikdo nezná tvou firmu. Od úrovně %d se ozvou kanceláře a hotely z Brodce." % City.UNLOCK_LEVEL, "info")
+		return false
+	if area == XmasStreet.AREA_ID and GameState.level < XmasStreet.UNLOCK_LEVEL:
+		Events.toast("Vánoční vilu v Cesmínové ulici svěří jen zkušené firmě. Vrať se na úrovni %d." % XmasStreet.UNLOCK_LEVEL, "info")
 		return false
 	return true
 
@@ -1395,6 +1417,11 @@ func travel(area: String, player, van_dest: String = "") -> bool:
 		yaw = City.ARRIVE_YAW
 		lad_spot = City.ORIGIN + City.LADDER_SPOT
 		place = "Brodec – Hlavní třída"
+	elif area == XmasStreet.AREA_ID:
+		dest = XmasStreet.ORIGIN + XmasStreet.ARRIVE
+		yaw = XmasStreet.ARRIVE_YAW
+		lad_spot = XmasStreet.ORIGIN + XmasStreet.LADDER_SPOT
+		place = "Cesmínová ulice"
 	else:
 		dest = Vector3(BUS_X + 3.1, 0.05, -4.4)
 		yaw = PI * 0.5
@@ -1468,5 +1495,5 @@ func van_travel(dest: String, player, animate: bool = false) -> bool:
 		player.reset_physics_interpolation()
 		player._safe_hist.clear()
 		player._air_top = CompanyBase.BASE_SPOT.y
-	Events.toast("Dodávka tě odvezla: %s." % {"zakladna": "základna – garáž", "venkov": "Lipová Lhota – náves", "predmesti": "Javorov – Předměstí", "mesto": "Brodec – Hlavní třída", "velkomesto": "Horizont – Hlavní bulvár"}.get(dest, dest), "success")
+	Events.toast("Dodávka tě odvezla: %s." % {"zakladna": "základna – garáž", "venkov": "Lipová Lhota – náves", "predmesti": "Javorov – Předměstí", "mesto": "Brodec – Hlavní třída", "velkomesto": "Horizont – Hlavní bulvár", "cesminova": "Cesmínová ulice"}.get(dest, dest), "success")
 	return true
