@@ -28,6 +28,7 @@ const CONTRACT_PATHS := [
 	"res://data/contracts/vm_aurora_vyssi.tres",
 	"res://data/contracts/vm_horizont_finale.tres",
 	"res://data/contracts/vm_panorama_cela.tres",
+	"res://data/contracts/vd_vila.tres",
 ]
 const WINDOW_XP := 10
 
@@ -177,6 +178,17 @@ func accept(id: String) -> void:
 			var w := WindowRegistry.find_window(wid)
 			if w and w.completed:
 				w.redirty()
+	# Rozpracovaná (přerušená) zakázka, jejíž okna mezitím umyla jiná zakázka, robot
+	# nebo dron: bez tohohle by neměla žádné okno k umytí – kompas ani šipky by nic
+	# neukázaly a zakázka by nešla dokončit. Okna se tedy zašpiní znovu.
+	if state.get(id) == "paused" or state.get(id) == "active":
+		var p := progress(id)
+		if p.y > 0 and p.x >= p.y:
+			for wid in contracts[id].window_ids:
+				var w := WindowRegistry.find_window(wid)
+				if w:
+					w.redirty()
+			elapsed[id] = 0.0
 	if active_id != "" and active_id != id:
 		state[active_id] = "paused"
 	var resumed: bool = state.get(id) == "paused"
@@ -499,7 +511,7 @@ func _build_offer(spec: Dictionary) -> ContractData:
 	c.title = "%s – %s (%s)" % [who.capitalize() if who.begins_with("p") else who, sit["name"], spec["scope"]]
 	var area := str(cl.get("area", "venkov"))
 	c.building_type = str(cl.get("building", "Rodinný dům na vsi"))
-	c.location = {"predmesti": "Předměstí – Javorov", "mesto": "Město – Brodec", "velkomesto": "Velkoměsto – Horizont"}.get(area, "Venkov – Lipová Lhota")
+	c.location = {"predmesti": "Předměstí – Javorov", "mesto": "Město – Brodec", "velkomesto": "Velkoměsto – Horizont", "cesminova": "Cesmínová ulice"}.get(area, "Venkov – Lipová Lhota")
 	var regular := int(client_done.get(str(spec["client"]), 0)) > 0
 	c.description = "%s píše: „%s“" % [cl.get("who", "Zákazník"), sit["text"]]
 	if regular:

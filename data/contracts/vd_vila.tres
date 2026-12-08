@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ContractData" format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_data.gd" id="1_c"]
+
+[resource]
+script = ExtResource("1_c")
+id = "vd_vila"
+title = "Vánoční vila v Cesmínové ulici"
+building_type = "Cihlová vila v koloniálním stylu"
+location = "Cesmínová ulice – vánoční výlet autobusem"
+description = "Majitelé velké cihlové vily chystají Vánoce pro celou rodinu a chtějí, aby okna zářila. Patnáct oken na průčelí, za nimi stromeček, krb i schodiště s červeným kobercem. Dovnitř se nechodí – stačí, když to bude krásně vidět z ulice. Na horní patro vezmi výsuvný žebřík."
+dirt_level_text = "Střední (zimní prach, zaschlé kapky)"
+recommended_equipment = "Výsuvný žebřík, stěrka, saponát"
+reward_money = 4200
+reward_xp = 600
+bonus_goal = "Nepovinné: hotovo do 40 minut práce = +500 Kč."
+window_ids = PackedStringArray("vd_w1", "vd_w2", "vd_w3", "vd_w4", "vd_w5", "vd_w6", "vd_w7", "vd_w8", "vd_w9", "vd_w10", "vd_w11", "vd_w12", "vd_w13", "vd_w14", "vd_w15")
+map_position = Vector2(0, -2418)
+required_level = 5
+bonus_time_min = 40.0
+bonus_money = 500
+dirt_profile_id = "mesto_prach"

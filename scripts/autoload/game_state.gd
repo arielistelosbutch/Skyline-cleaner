@@ -412,6 +412,9 @@ func add_xp(amount: int) -> void:
 		if level >= Metropolis.UNLOCK_LEVEL and not unlocked_areas.has(Metropolis.AREA_ID):
 			unlock_area(Metropolis.AREA_ID)
 			Events.toast("Nová oblast: Velkoměsto Horizont! Autobus jede z Brodce (nebo firemní dodávkou) – opravdové mrakodrapy. Na horní patra se vyplatí drony z depa na náměstí.", "info")
+		if level >= XmasStreet.UNLOCK_LEVEL and not unlocked_areas.has(XmasStreet.AREA_ID):
+			unlock_area(XmasStreet.AREA_ID)
+			Events.toast("Vánoční zakázka: velká cihlová vila v Cesmínové ulici! Jede tam vánoční autobus z návsi (zelený jízdní řád).", "info")
 
 
 ## Kapacita rozprašovače: základ + tlakový rozprašovač + zádová nádrž, × talent Větší nádržka.
@@ -520,6 +523,8 @@ func from_dict(d: Dictionary) -> void:
 		unlocked_areas.append(City.AREA_ID)
 	if level >= Metropolis.UNLOCK_LEVEL and not unlocked_areas.has(Metropolis.AREA_ID):
 		unlocked_areas.append(Metropolis.AREA_ID)
+	if level >= XmasStreet.UNLOCK_LEVEL and not unlocked_areas.has(XmasStreet.AREA_ID):
+		unlocked_areas.append(XmasStreet.AREA_ID)
 	var s: Dictionary = d.get("stats", {})
 	for k in s:
 		stats[k] = s[k]

@@ -62,7 +62,7 @@ func _run() -> void:
 
 	_check_trees_clear_of_windows()
 
-	_check(WindowRegistry.windows.size() == 529, "registrováno 529 omyvatelných oken – základna 3 + vesnice 74 + Předměstí 62 + město 102 + Velkoměsto 288 (%d)" % WindowRegistry.windows.size())
+	_check(WindowRegistry.windows.size() == 544, "registrováno 544 omyvatelných oken – základna 3 + vesnice 74 + Předměstí 62 + město 102 + Velkoměsto 288 + vánoční vila 15 (%d)" % WindowRegistry.windows.size())
 	var c := ContractManager.get_contract("novak_bungalow")
 	_check(c != null, "zakázka Bungalov Novákových načtena")
 	for wid in c.window_ids:
@@ -256,6 +256,8 @@ func _run() -> void:
 	await _kikuska(player)
 	await _etapa8(player)
 	await _etapa9(player)
+	await _vanocni_dum(player)
+	await _reaccept(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -1573,6 +1575,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "e8":
 		await _shots_e8(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "vd":
+		await _shots_vd(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "e9":
 		await _shots_e9(player)
@@ -5223,3 +5228,142 @@ func _shots_e9(player: Player) -> void:
 			await _frames(5)
 	player.activate_camera()
 	cam.queue_free()
+
+
+func _vanocni_dum(player: Player) -> void:
+	print("--- Vánoční dům ---")
+	var world: Countryside = main.world
+	var xs := world.xmas
+	_check(xs != null and xs.is_inside_tree(), "Cesmínová ulice je postavená")
+	_check(WorldMap.area_at(Vector2(XmasStreet.ORIGIN.x, XmasStreet.ORIGIN.z - 24)) == XmasStreet.AREA_ID, "vila leží v oblasti Cesmínová ulice")
+	var c := ContractManager.get_contract(XmasStreet.CONTRACT)
+	_check(c != null and c.window_ids.size() == 15, "zakázka na vánoční vilu má 15 oken")
+	var missing := 0
+	for id in c.window_ids:
+		var w := WindowRegistry.find_window(id)
+		if w == null or WorldMap.area_at(Vector2(w.global_position.x, w.global_position.z)) != XmasStreet.AREA_ID:
+			missing += 1
+	_check(missing == 0, "všechna okna vily existují a jsou v Cesmínové ulici (chybí %d)" % missing)
+	for n in ["Interior", "Wallpaper", "Bulbs", "Decor"]:
+		var mi := xs.get_node_or_null(n) as MeshInstance3D
+		_check(mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0, "vila má vybavení: %s" % n)
+	# nízká úroveň: autobus nepojede
+	var lvl := GameState.level
+	GameState.level = 2
+	var bypass := DebugPanel.bypass
+	DebugPanel.bypass = false
+	_check(not world.travel(XmasStreet.AREA_ID, player), "do Cesmínové ulice se na úrovni 2 nejede")
+	GameState.level = 6
+	_check(world.travel(XmasStreet.AREA_ID, player), "od úrovně 5 jede vánoční autobus")
+	DebugPanel.bypass = bypass
+	await _frames(3)
+	var gp := player.global_position
+	_check(gp.distance_to(XmasStreet.ORIGIN + XmasStreet.ARRIVE) < 0.6, "hráč vystoupí na zastávce v Cesmínové")
+	_check(GameState.unlocked_areas.has(XmasStreet.AREA_ID), "Cesmínová ulice je odemčená")
+	# hráč stojí na zemi (je pod ním kolize)
+	var q := PhysicsRayQueryParameters3D.create(gp + Vector3(0, 2, 0), gp - Vector3(0, 3, 0), 1)
+	_check(not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), "na zastávce je pevná zem")
+	# do domu se nedá vejít: paprsek od ulice k hale narazí na zeď/sklo/dveře
+	var front := XmasStreet.ORIGIN + XmasStreet.HOUSE + Vector3(0, 1.5, 9.0)
+	var q2 := PhysicsRayQueryParameters3D.create(front, front + Vector3(0, 0, -9.0), 1 | CleanableWindow.WINDOW_LAYER)
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(q2)
+	_check(not hit.is_empty() and (hit["position"] as Vector3).z > XmasStreet.ORIGIN.z + XmasStreet.HOUSE.z + 3.0, "dovnitř vily se nedá vejít")
+	# zpátky autobusem na náves
+	world.travel("venkov", player)
+	await _frames(2)
+	GameState.level = lvl
+
+
+func _shots_vd(player: Player) -> void:
+	GameState.level = 18
+	GameState.day = 6
+	GameState.clock = 11.0
+	var world: Countryside = main.world
+	world.travel(XmasStreet.AREA_ID, player)
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	cam.far = 1600.0
+	main.add_child(cam)
+	var o := XmasStreet.ORIGIN
+	var h := o + XmasStreet.HOUSE
+	var only := OS.get_environment("VD_ONLY")
+	var views := [
+		["pruceli", h + Vector3(0, 3.2, 27.0), h + Vector3(0, 4.2, 0)],
+		["sikmo", h + Vector3(-17, 3.0, 22.0), h + Vector3(0, 4.0, 2)],
+		["ulice", o + Vector3(-30, 1.7, -4.0), h + Vector3(0, 3.0, 4)],
+		["portikus", h + Vector3(0, 1.9, 11.5), h + Vector3(0, 2.6, 5)],
+		["obyvak", h + Vector3(-4.2, 2.1, 8.6), h + Vector3(-4.6, 1.6, 0.0)],
+		["hala", h + Vector3(-2.4, 2.1, 8.4), h + Vector3(-0.6, 2.0, 0.0)],
+		["jidelna", h + Vector3(4.2, 2.1, 8.6), h + Vector3(4.6, 1.6, 0.0)],
+		["pracovna", h + Vector3(-10.4, 2.2, 9.5), h + Vector3(-10.4, 1.6, 1.0)],
+		["zahrada", h + Vector3(10.4, 2.2, 9.5), h + Vector3(10.4, 1.6, 1.0)],
+		["patro", h + Vector3(-4.3, 5.2, 8.0), h + Vector3(-4.3, 4.6, 0.0)],
+		["zastavka", o + Vector3(-24, 2.0, 3.0), o + Vector3(-30, 1.2, -6)],
+	]
+	var want := func(n: String) -> bool: return only == "" or Array(only.split("|")).has(n)
+	# špinavé průčelí (tak ho hráč najde)
+	if want.call("spinave"):
+		_look(player, views[0][1] - Vector3(0, 1.65, 0), views[0][2])
+		cam.current = true
+		cam.global_transform = Transform3D(Basis.looking_at(views[0][2] - views[0][1], Vector3.UP), views[0][1])
+		await _frames(45)
+		await _shot("vd_spinave")
+	# okna umytá – je vidět dovnitř
+	for id in ContractManager.get_contract(XmasStreet.CONTRACT).window_ids:
+		var w := WindowRegistry.find_window(id)
+		w.activate()
+		w.mask.clear_all()
+		w.mask.flush()
+	Settings.day_cycle = true
+	for night in [false, true]:
+		GameState.clock = 21.0 if night else 11.0
+		for v in views:
+			if night and not str(v[0]) in ["pruceli", "sikmo", "obyvak", "hala", "jidelna", "portikus"]:
+				continue
+			if not want.call(str(v[0])):
+				continue
+			GameState.clock = 21.0 if night else 11.0
+			_look(player, v[1] - Vector3(0, 1.65, 0), v[2])
+			cam.current = true
+			cam.global_transform = Transform3D(Basis.looking_at(v[2] - v[1], Vector3.UP), v[1])
+			await _frames(30)
+			await _shot("vd_%s%s" % [v[0], "_noc" if night else ""])
+
+
+## Regrese 0.9.0: po znovupřijetí hotové zakázky musí kompas i šipky nad okny ukazovat okna.
+func _reaccept(player: Player) -> void:
+	print("--- Znovupřijetí zakázky ---")
+	var id := "zakladna_garaz"
+	var c := ContractManager.get_contract(id)
+	ContractManager.accept(id)
+	for wid in c.window_ids:
+		var w := WindowRegistry.find_window(wid)
+		w.activate()
+		w.touched = true
+		w.mask.clear_all()
+		w.mask.flush()
+		w._check_progress()
+	_check(ContractManager.state.get(id) == "completed", "zakázka na garáž je hotová")
+	await _frames(70)
+	ContractManager.accept(id)
+	await _frames(3)
+	var marks := main.get_node("WindowMarkers") as WindowMarkers
+	print("    state=%s active=%s remaining=%s marks=%d target=%s" % [ContractManager.state.get(id), ContractManager.active_id, str(marks.remaining()), marks._marks.size(), str(NavArrow.find_target(player.global_position))])
+	_check(marks.remaining().size() == c.window_ids.size(), "po znovupřijetí jsou všechna okna zase k umytí (%d)" % marks.remaining().size())
+	_check(marks._marks.size() == c.window_ids.size(), "šipky nad okny jsou zpátky (%d)" % marks._marks.size())
+	_check(not NavArrow.find_target(player.global_position).is_empty(), "kompas ukazuje k zakázce")
+	# přerušená zakázka, jejíž okna mezitím umyl někdo jiný (jiná zakázka, robot)
+	ContractManager.pause_active()
+	for wid in c.window_ids:
+		var w := WindowRegistry.find_window(wid)
+		w.activate()
+		w.mask.clear_all()
+		w.mask.flush()
+		w._check_progress()
+	await _frames(70)
+	_check(ContractManager.state.get(id) == "paused", "zakázka zůstala přerušená")
+	ContractManager.accept(id)
+	await _frames(3)
+	_check(marks.remaining().size() == c.window_ids.size(), "přerušená zakázka s okny umytými jinak má po přijetí zase co mýt (%d)" % marks.remaining().size())
+	_check(not NavArrow.find_target(player.global_position).is_empty(), "kompas ukazuje k přerušené zakázce")
+	ContractManager.pause_active()

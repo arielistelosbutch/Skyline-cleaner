@@ -15,10 +15,16 @@ const HAIR := [Color(0.12, 0.09, 0.07), Color(0.35, 0.22, 0.12), Color(0.62, 0.4
 const SHIRT := [Color(0.85, 0.3, 0.28), Color(0.25, 0.45, 0.75), Color(0.95, 0.85, 0.4), Color(0.35, 0.65, 0.4), Color(0.92, 0.92, 0.9),
 		Color(0.55, 0.35, 0.65), Color(0.95, 0.6, 0.3), Color(0.3, 0.7, 0.75), Color(0.2, 0.22, 0.25)]
 const PANTS := [Color(0.2, 0.25, 0.4), Color(0.15, 0.15, 0.17), Color(0.45, 0.38, 0.3), Color(0.35, 0.4, 0.45), Color(0.55, 0.5, 0.4)]
+## Lehké bundy (jaro, podzim).
+const JACKET := [Color(0.62, 0.5, 0.3), Color(0.3, 0.4, 0.3), Color(0.25, 0.35, 0.55), Color(0.6, 0.3, 0.2), Color(0.45, 0.45, 0.48), Color(0.75, 0.6, 0.35)]
+const SCARF := [Color(0.75, 0.2, 0.2), Color(0.9, 0.7, 0.3), Color(0.3, 0.5, 0.35), Color(0.85, 0.85, 0.8), Color(0.5, 0.3, 0.5)]
 const COAT := [Color(0.3, 0.2, 0.15), Color(0.2, 0.25, 0.35), Color(0.55, 0.15, 0.15), Color(0.25, 0.32, 0.25), Color(0.75, 0.7, 0.6), Color(0.15, 0.15, 0.17)]
 const DOG := [Color(0.55, 0.36, 0.2), Color(0.9, 0.88, 0.82), Color(0.15, 0.13, 0.12), Color(0.85, 0.65, 0.35), Color(0.5, 0.5, 0.52)]
 const UMBRELLA := [Color(0.15, 0.25, 0.55), Color(0.75, 0.15, 0.2), Color(0.15, 0.15, 0.17), Color(0.95, 0.75, 0.2), Color(0.3, 0.55, 0.35)]
 const HIP_Y := 0.9
+## Délka stehna (kyčel → koleno) a paže (rameno → loket).
+const KNEE := 0.46
+const ELBOW := 0.27
 const SHOULDER := Vector3(0.26, 1.46, 0.0)
 const PROBE_EVERY := 0.22
 
@@ -155,34 +161,58 @@ func _make_walker(with_dog: bool) -> Dictionary:
 	var hat: Color = SHIRT[_rng.randi() % SHIRT.size()]
 	var h := _rng.randf_range(0.92, 1.06)
 	root.scale = Vector3.ONE * h
-	var body := _mi(root, _body_mesh(skin, hair, shirt, pants, long_hair, false, coat, hat))
-	var body_w := _mi(root, _body_mesh(skin, hair, shirt, pants, long_hair, true, coat, hat))
+	var jacket: Color = JACKET[_rng.randi() % JACKET.size()]
+	# léto: tričko s krátkým rukávem (někdo kšiltovku), jaro/podzim: lehká bunda
+	# (na podzim někdo šálu), zima: kabát s kulichem
+	var body := _mi(root, _body_mesh(skin, hair, shirt, pants, long_hair, 0, coat, hat))
+	var body_m := _mi(root, _body_mesh(skin, hair, jacket, pants, long_hair, 1, coat, hat))
+	body_m.visible = false
+	var body_w := _mi(root, _body_mesh(skin, hair, shirt, pants, long_hair, 2, coat, hat))
 	body_w.visible = false
+	var scarf := _mi(root, _scarf_mesh(SCARF[_rng.randi() % SCARF.size()]))
+	scarf.visible = false
+	var cap := _mi(root, _cap_mesh(SHIRT[_rng.randi() % SHIRT.size()]))
+	cap.visible = false
 	var legs: Array[Node3D] = []
 	for s: float in [-1.0, 1.0]:
 		var piv := Node3D.new()
 		piv.position = Vector3(s * 0.1, HIP_Y, 0)
 		root.add_child(piv)
-		_mi(piv, _leg_mesh(pants, Color(0.12, 0.1, 0.09) if _rng.randf() < 0.6 else Color(0.9, 0.9, 0.88)))
+		var lm := _leg_meshes(pants, Color(0.12, 0.1, 0.09) if _rng.randf() < 0.6 else Color(0.9, 0.9, 0.88))
+		_mi(piv, lm[0])
+		# koleno: lýtko s botou na vlastním kloubu
+		var knee := Node3D.new()
+		knee.name = "Knee"
+		knee.position = Vector3(0, -KNEE, 0)
+		piv.add_child(knee)
+		_mi(knee, lm[1])
 		legs.append(piv)
 	var arms: Array[Node3D] = []
-	var arm_m := _arm_mesh(shirt, skin)
-	var arm_w := _arm_mesh(coat, skin)
+	var arm_m := _arm_meshes(shirt, skin, true)
+	var arm_j := _arm_meshes(jacket, skin)
+	var arm_w := _arm_meshes(coat, skin)
 	for s: float in [-1.0, 1.0]:
 		var piv := Node3D.new()
 		piv.position = Vector3(s * SHOULDER.x, SHOULDER.y, 0)
 		root.add_child(piv)
-		var a := _mi(piv, arm_m)
-		a.name = "Summer"
-		var aw := _mi(piv, arm_w)
-		aw.name = "Winter"
-		aw.visible = false
+		# loket: předloktí s dlaní na vlastním kloubu
+		var elbow := Node3D.new()
+		elbow.name = "Elbow"
+		elbow.position = Vector3(0, -ELBOW, 0)
+		piv.add_child(elbow)
+		for v: Array in [["Summer", arm_m], ["Mid", arm_j], ["Winter", arm_w]]:
+			var up := _mi(piv, v[1][0])
+			up.name = v[0]
+			var lo := _mi(elbow, v[1][1])
+			lo.name = v[0]
+			up.visible = v[0] == "Summer"
+			lo.visible = up.visible
 		arms.append(piv)
 	# deštník (v dešti) drží pravá ruka
 	var umb := _mi(root, _umbrella_mesh(UMBRELLA[_rng.randi() % UMBRELLA.size()]))
 	umb.position = Vector3(SHOULDER.x, SHOULDER.y - 0.36, 0.42)
 	umb.visible = false
-	var w := {"node": root, "body": body, "body_w": body_w, "legs": legs, "arms": arms, "umb": umb,
+	var w := {"node": root, "body": body, "body_m": body_m, "body_w": body_w, "scarf": scarf, "cap": cap, "legs": legs, "arms": arms, "umb": umb,
 		"speed": _rng.randf_range(1.05, 1.45) * (0.9 if with_dog else 1.0), "phase": _rng.randf() * TAU,
 		"wait": 0.0, "blocked": 0.0, "dog": null, "h": h}
 	if with_dog:
@@ -294,15 +324,33 @@ func _animate(w: Dictionary, speed: float, delta: float) -> void:
 	var arms: Array = w["arms"]
 	(legs[0] as Node3D).rotation.x = sin(ph) * amp
 	(legs[1] as Node3D).rotation.x = -sin(ph) * amp
-	(arms[0] as Node3D).rotation.x = -sin(ph) * amp * 0.7
+	# koleno se ohne, když noha jde dopředu (švih), a trochu při došlapu
+	var kb := 1.1 * amp
+	(legs[0].get_node("Knee") as Node3D).rotation.x = 0.06 + kb * maxf(0.0, -cos(ph))
+	(legs[1].get_node("Knee") as Node3D).rotation.x = 0.06 + kb * maxf(0.0, cos(ph))
+	(arms[0] as Node3D).rotation.x = -sin(ph) * amp * 0.6
+	_elbow(arms[0], -0.25 - 0.5 * maxf(0.0, sin(ph)) * amp)
 	if (w["umb"] as Node3D).visible:
-		(arms[1] as Node3D).rotation.x = -0.9
+		(arms[1] as Node3D).rotation.x = -0.45
+		_elbow(arms[1], -0.75)
 	elif w["dog"]:
-		(arms[1] as Node3D).rotation.x = -0.35 + sin(ph) * 0.08
+		(arms[1] as Node3D).rotation.x = -0.25 + sin(ph) * 0.06
+		_elbow(arms[1], -0.35)
 	else:
-		(arms[1] as Node3D).rotation.x = sin(ph) * amp * 0.7
+		(arms[1] as Node3D).rotation.x = sin(ph) * amp * 0.6
+		_elbow(arms[1], -0.25 - 0.5 * maxf(0.0, -sin(ph)) * amp)
 	# lehké pohupování těla
 	(w["node"] as Node3D).position.y = float(lanes[w["lane"]]["y"]) + absf(sin(ph)) * 0.025 * (1.0 if speed > 0.0 else 0.0)
+
+
+static func _elbow(arm: Node3D, a: float) -> void:
+	(arm.get_node("Elbow") as Node3D).rotation.x = a
+
+
+## Kde je dlaň paže (v souřadnicích chodce) – pro vodítko.
+static func hand_local(arm: Node3D) -> Vector3:
+	var e := arm.get_node("Elbow") as Node3D
+	return arm.position + Basis(Vector3.RIGHT, arm.rotation.x) * (Vector3(0, -ELBOW, 0) + Basis(Vector3.RIGHT, e.rotation.x) * Vector3(0, -0.3, 0))
 
 
 func _place_walker(w: Dictionary, delta: float) -> void:
@@ -406,7 +454,7 @@ func _place_dog(d: Dictionary, w: Dictionary, delta: float) -> void:
 	node.rotation.y = PI * 0.5 if dir > 0.0 else -PI * 0.5
 	animate_dog(d, float(w["speed"]) if float(w["wait"]) <= 0.0 else 0.0, delta)
 	# vodítko od ruky ke krku
-	var hand := root.transform * (Vector3(SHOULDER.x, SHOULDER.y, 0) + Basis(Vector3.RIGHT, (w["arms"][1] as Node3D).rotation.x) * Vector3(0, -0.58, 0))
+	var hand := root.transform * hand_local(w["arms"][1])
 	var neck := node.transform * Vector3(0, 0.47, 0.25)
 	var leash: MeshInstance3D = d["leash"]
 	leash.visible = node.visible
@@ -439,13 +487,19 @@ func _update_outfits(force: bool) -> void:
 	var cold := s == 3
 	for i in walkers.size():
 		var w: Dictionary = walkers[i]
-		# v zimě kabát všichni, na podzim a na jaře jen někdo
-		var coat := cold or (s != 1 and i % 3 == 1)
-		(w["body"] as Node3D).visible = not coat
-		(w["body_w"] as Node3D).visible = coat
+		# 0 = léto (tričko), 1 = jaro/podzim (bunda), 2 = zima (kabát a kulich).
+		# Na jaře chodí třetina už v tričku, v létě nikdo v bundě.
+		var outfit := 2 if cold else (0 if s == 1 or (s == 0 and i % 3 == 2) else 1)
+		(w["body"] as Node3D).visible = outfit == 0
+		(w["body_m"] as Node3D).visible = outfit == 1
+		(w["body_w"] as Node3D).visible = outfit == 2
+		(w["scarf"] as Node3D).visible = outfit == 1 and s == 2 and i % 2 == 0
+		(w["cap"] as Node3D).visible = s == 1 and i % 3 == 0 and not rain
 		for a in w["arms"]:
-			(a as Node3D).get_node("Summer").visible = not coat
-			(a as Node3D).get_node("Winter").visible = coat
+			for part: Node3D in [a, (a as Node3D).get_node("Elbow")]:
+				part.get_node("Summer").visible = outfit == 0
+				part.get_node("Mid").visible = outfit == 1
+				part.get_node("Winter").visible = outfit == 2
 		(w["umb"] as Node3D).visible = rain and w["dog"] == null and i % 4 != 3
 	for r in riders:
 		(r["node"] as Node3D).visible = not night
@@ -492,14 +546,23 @@ func _make_rider() -> Dictionary:
 	_mi(root, b.commit())
 	var legs: Array[Node3D] = []
 	var lb := MeshBuilder.new(82)
-	lb.add_box(Vector3(0.14, 0.5, 0.15), Vector3(0, -0.25, 0.0), pants, Basis.IDENTITY, 0.0)
-	lb.add_box(Vector3(0.13, 0.1, 0.24), Vector3(0, -0.52, 0.05), dark, Basis.IDENTITY, 0.0)
+	lb.add_box(Vector3(0.14, 0.32, 0.15), Vector3(0, -0.15, 0.0), pants, Basis.IDENTITY, 0.0)
 	var lm := lb.commit()
+	var sb := MeshBuilder.new(83)
+	sb.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.14), Vector3.ZERO), pants, 0.0)
+	sb.add_box(Vector3(0.13, 0.3, 0.14), Vector3(0, -0.15, 0.0), pants.darkened(0.06), Basis.IDENTITY, 0.0)
+	sb.add_box(Vector3(0.13, 0.1, 0.24), Vector3(0, -0.32, 0.05), dark, Basis.IDENTITY, 0.0)
+	var sm := sb.commit()
 	for s: float in [-1.0, 1.0]:
 		var piv := Node3D.new()
 		piv.position = Vector3(s * 0.1, 0.95, -0.15)
 		root.add_child(piv)
 		_mi(piv, lm)
+		var knee := Node3D.new()
+		knee.name = "Knee"
+		knee.position = Vector3(0, -0.3, 0)
+		piv.add_child(knee)
+		_mi(knee, sm)
 		legs.append(piv)
 	return {"node": root, "legs": legs, "phase": _rng.randf() * TAU, "x": 0.0, "speed": 4.0}
 
@@ -533,8 +596,12 @@ func step_rider(r: Dictionary, delta: float, pl: Vector3, bus: bool) -> void:
 	r["x"] = nx
 	r["phase"] = fmod(float(r["phase"]) + delta * speed * 1.6, TAU)
 	var legs: Array = r["legs"]
-	(legs[0] as Node3D).rotation.x = -0.6 + sin(float(r["phase"])) * 0.45
-	(legs[1] as Node3D).rotation.x = -0.6 - sin(float(r["phase"])) * 0.45
+	var rp := float(r["phase"])
+	(legs[0] as Node3D).rotation.x = -1.0 + sin(rp) * 0.4
+	(legs[1] as Node3D).rotation.x = -1.0 - sin(rp) * 0.4
+	# koleno šlape: stehno nahoře = víc ohnuté
+	(legs[0].get_node("Knee") as Node3D).rotation.x = 1.15 - sin(rp) * 0.45
+	(legs[1].get_node("Knee") as Node3D).rotation.x = 1.15 + sin(rp) * 0.45
 	_place_rider(r, delta)
 
 
@@ -547,13 +614,21 @@ func _place_rider(r: Dictionary, _delta: float) -> void:
 
 # ------------------------------------------------------------------ modely
 
-func _body_mesh(skin: Color, hair: Color, shirt: Color, pants: Color, long_hair: bool, winter: bool, coat: Color, hat: Color) -> ArrayMesh:
+## outfit: 0 = tričko, 1 = lehká bunda (barva v shirt), 2 = zimní kabát s kulichem.
+func _body_mesh(skin: Color, hair: Color, shirt: Color, pants: Color, long_hair: bool, outfit: int, coat: Color, hat: Color) -> ArrayMesh:
 	var b := MeshBuilder.new(70)
+	var winter := outfit == 2
 	b.add_box(Vector3(0.36, 0.16, 0.22), Vector3(0, 0.95, 0), pants, Basis.IDENTITY, 0.0)
 	if winter:
 		b.add_box(Vector3(0.44, 0.78, 0.28), Vector3(0, 1.1, 0), coat, Basis.IDENTITY, 0.0)
 		b.add_box(Vector3(0.012, 0.6, 0.01), Vector3(0, 1.12, 0.143), coat.darkened(0.3), Basis.IDENTITY, 0.0)
 		b.add_box(Vector3(0.26, 0.1, 0.24), Vector3(0, 1.52, 0), hat, Basis.IDENTITY, 0.0)
+	elif outfit == 1:
+		# bunda: o kousek širší než tričko, zip a límec
+		b.add_box(Vector3(0.42, 0.62, 0.26), Vector3(0, 1.19, 0), shirt, Basis.IDENTITY, 0.0)
+		b.add_box(Vector3(0.012, 0.5, 0.01), Vector3(0, 1.2, 0.133), shirt.darkened(0.35), Basis.IDENTITY, 0.0)
+		b.add_box(Vector3(0.24, 0.07, 0.2), Vector3(0, 1.52, 0), shirt.darkened(0.12), Basis.IDENTITY, 0.0)
+		b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.1, 0.06, 0.1)), Vector3(0, 1.56, 0)), skin, 0.0)
 	else:
 		b.add_box(Vector3(0.4, 0.58, 0.24), Vector3(0, 1.2, 0), shirt, Basis.IDENTITY, 0.0)
 		b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.1, 0.08, 0.1)), Vector3(0, 1.53, 0)), skin, 0.0)
@@ -562,30 +637,62 @@ func _body_mesh(skin: Color, hair: Color, shirt: Color, pants: Color, long_hair:
 	for s: float in [-1.0, 1.0]:
 		b.add_box(Vector3(0.03, 0.03, 0.01), Vector3(s * 0.05, 1.7, 0.108), Color(0.1, 0.08, 0.08), Basis.IDENTITY, 0.0)
 	if winter:
-		# kulich s bambulí
-		b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.245, 0.17, 0.25)), Vector3(0, 1.76, -0.005)), hat, 0.0)
-		b.add_box(Vector3(0.24, 0.05, 0.245), Vector3(0, 1.73, -0.005), hat.darkened(0.15), Basis.IDENTITY, 0.0)
-		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.08), Vector3(0, 1.86, -0.01)), Color(0.95, 0.95, 0.92), 0.0)
+		# kulich s bambulí: zřetelně větší než hlava, aby se s ní neprolínal
+		b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.26, 0.19, 0.265)), Vector3(0, 1.775, -0.03)), hat, 0.0)
+		b.add_box(Vector3(0.27, 0.05, 0.28), Vector3(0, 1.745, -0.03), hat.darkened(0.15), Basis.IDENTITY, 0.0)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.08), Vector3(0, 1.88, -0.03)), Color(0.95, 0.95, 0.92), 0.0)
 	else:
-		b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.24, 0.15, 0.25)), Vector3(0, 1.75, -0.015)), hair, 0.0)
-	if long_hair:
-		b.add_box(Vector3(0.23, 0.28, 0.08), Vector3(0, 1.6, -0.1), hair, Basis.IDENTITY, 0.0)
+		# vlasy: čepička posazená níž a dozadu, všude o kus nad povrchem hlavy
+		# (dřív kopírovala hlavu a na stranách z ní hlava probleskovala)
+		b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.25, 0.21, 0.26)), Vector3(0, 1.725, -0.035)), hair, 0.0)
+		if long_hair:
+			b.add_box(Vector3(0.235, 0.28, 0.08), Vector3(0, 1.6, -0.115), hair, Basis.IDENTITY, 0.0)
 	return b.commit()
 
 
-func _leg_mesh(pants: Color, shoe: Color) -> ArrayMesh:
+## Šála na podzim (samostatný díl, zapíná se podle počasí).
+func _scarf_mesh(c: Color) -> ArrayMesh:
+	var b := MeshBuilder.new(73)
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.21, 0.08, 0.2)), Vector3(0, 1.53, 0)), c, 0.0)
+	b.add_box(Vector3(0.07, 0.3, 0.03), Vector3(0.06, 1.37, 0.145), c, Basis(Vector3.FORWARD, 0.12), 0.0)
+	return b.commit()
+
+
+## Kšiltovka v létě (sedí přes vlasy).
+func _cap_mesh(c: Color) -> ArrayMesh:
+	var b := MeshBuilder.new(74)
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.27, 0.17, 0.28)), Vector3(0, 1.775, -0.02)), c, 0.0)
+	b.add_box(Vector3(0.2, 0.025, 0.12), Vector3(0, 1.75, 0.16), c.darkened(0.1), Basis.IDENTITY, 0.0)
+	return b.commit()
+
+
+## [stehno, lýtko s botou]; lýtko visí na kolenním kloubu (KNEE pod kyčlí).
+func _leg_meshes(pants: Color, shoe: Color) -> Array[ArrayMesh]:
 	var b := MeshBuilder.new(71)
-	b.add_box(Vector3(0.15, 0.5, 0.16), Vector3(0, -0.25, 0), pants, Basis.IDENTITY, 0.0)
-	b.add_box(Vector3(0.13, 0.36, 0.14), Vector3(0, -0.66, 0), pants.darkened(0.06), Basis.IDENTITY, 0.0)
-	b.add_box(Vector3(0.13, 0.08, 0.25), Vector3(0, -0.86, 0.045), shoe, Basis.IDENTITY, 0.0)
-	return b.commit()
+	b.add_box(Vector3(0.15, KNEE + 0.04, 0.16), Vector3(0, -KNEE * 0.5 - 0.01, 0), pants, Basis.IDENTITY, 0.0)
+	var t := b.commit()
+	var c := MeshBuilder.new(75)
+	c.add("cyl10", Transform3D(Basis(Vector3.FORWARD, PI * 0.5) * Basis.from_scale(Vector3(0.145, 0.14, 0.145)), Vector3.ZERO), pants.darkened(0.03), 0.0)
+	c.add_box(Vector3(0.13, 0.38, 0.14), Vector3(0, -0.2, 0), pants.darkened(0.06), Basis.IDENTITY, 0.0)
+	c.add_box(Vector3(0.13, 0.08, 0.25), Vector3(0, -0.4, 0.045), shoe, Basis.IDENTITY, 0.0)
+	return [t, c.commit()]
 
 
-func _arm_mesh(sleeve: Color, skin: Color) -> ArrayMesh:
+## [nadloktí, předloktí s dlaní]; předloktí visí na loketním kloubu (ELBOW pod ramenem).
+func _arm_meshes(sleeve: Color, skin: Color, short: bool = false) -> Array[ArrayMesh]:
 	var b := MeshBuilder.new(72)
-	b.add_box(Vector3(0.11, 0.52, 0.12), Vector3(0, -0.26, 0), sleeve, Basis.IDENTITY, 0.0)
-	b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.09, 0.1, 0.09)), Vector3(0, -0.57, 0)), skin, 0.0)
-	return b.commit()
+	if short:
+		b.add_box(Vector3(0.12, 0.2, 0.13), Vector3(0, -0.1, 0), sleeve, Basis.IDENTITY, 0.0)
+		b.add_box(Vector3(0.09, ELBOW - 0.18, 0.1), Vector3(0, -(ELBOW + 0.2) * 0.5 - 0.01, 0), skin, Basis.IDENTITY, 0.0)
+	else:
+		b.add_box(Vector3(0.11, ELBOW + 0.03, 0.12), Vector3(0, -ELBOW * 0.5 - 0.01, 0), sleeve, Basis.IDENTITY, 0.0)
+	var up := b.commit()
+	var f := MeshBuilder.new(76)
+	var fc := skin if short else sleeve
+	f.add("sphere", Transform3D(Basis.from_scale(Vector3(0.11 if not short else 0.095, 0.11, 0.12 if not short else 0.1)), Vector3.ZERO), fc, 0.0)
+	f.add_box(Vector3(0.1 if not short else 0.085, 0.24, 0.11 if not short else 0.095), Vector3(0, -0.12, 0), fc, Basis.IDENTITY, 0.0)
+	f.add("sphere", Transform3D(Basis.from_scale(Vector3(0.09, 0.1, 0.09)), Vector3(0, -0.3, 0)), skin, 0.0)
+	return [up, f.commit()]
 
 
 func _umbrella_mesh(c: Color) -> ArrayMesh:

@@ -16,6 +16,8 @@ const SIDE_ANGLE := {"front": 0.0, "right": PI * 0.5, "back": PI, "left": -PI * 
 var spec: Dictionary
 var root: Node3D
 var mb: MeshBuilder
+## Vánoční dům: vnější zdi do vlastního builderu s materiálem cihel (spec "wall_material").
+var wb: MeshBuilder
 var body: StaticBody3D
 var W := 8.0
 var D := 6.0
@@ -45,6 +47,7 @@ func _build(parent: Node, s: Dictionary) -> Node3D:
 	root.rotation.y = s.get("rotation_y", 0.0)
 	parent.add_child(root)
 	mb = MeshBuilder.new(int(s.get("seed", 7)))
+	wb = MeshBuilder.new(int(s.get("seed", 7)) + 1) if s.has("wall_material") else null
 	body = StaticBody3D.new()
 	body.name = "Collision"
 	root.add_child(body)
@@ -65,9 +68,9 @@ func _build(parent: Node, s: Dictionary) -> Node3D:
 
 	if s.get("roof", "gable") == "flat":
 		_flat_roof()
-	else:
+	elif s.get("roof", "gable") != "none":
 		_roof()
-	if s.get("chimney", true) and s.get("roof", "gable") != "flat":
+	if s.get("chimney", true) and s.get("roof", "gable") == "gable":
 		_chimney()
 	if s.get("interior", false):
 		_interior()
@@ -91,6 +94,11 @@ func _build(parent: Node, s: Dictionary) -> Node3D:
 	mi.name = "Body"
 	mi.mesh = mb.commit(Mats.vc_snow())
 	root.add_child(mi)
+	if wb:
+		var wmi := MeshInstance3D.new()
+		wmi.name = "Walls"
+		wmi.mesh = wb.commit(s["wall_material"])
+		root.add_child(wmi)
 	return root
 
 
@@ -194,6 +202,10 @@ func _wall(side: String, ops: Array, wall_c: Color) -> void:
 		if interior:
 			_sbox(sx, Vector3(size.x, size.y, T - 0.03), c + Vector3(0, 0, 0.015), wall_c, true)
 			_sbox(sx, Vector3(size.x, size.y, 0.03), Vector3(c.x, c.y, -T + 0.015), in_c)
+		elif wb:
+			var wp := sx * c
+			wb.add_box(size, wp, wall_c, sx.basis, 0.0)
+			_col(size, Transform3D(sx.basis, wp))
 		else:
 			_sbox(sx, size, c, wall_c, true)
 	# rohové lišty
@@ -265,7 +277,7 @@ func _opening(side: String, sx: Transform3D, o: Dictionary, u0: float, u1: float
 		cw.transform = glass_xf
 		root.add_child(cw)
 		# Velké budovy nemají interiér – za omyvatelné sklo dáme jen levnou „místnost".
-		if not spec.get("interior", false):
+		if not spec.get("interior", false) and spec.get("backdrop", true):
 			_backdrop(sx, o, u0, u1, uc, vc, gw, gh)
 	else:
 		# dekorativní sklo + jednoduchý „interiér" se záclonami za ním
@@ -278,7 +290,8 @@ func _opening(side: String, sx: Transform3D, o: Dictionary, u0: float, u1: float
 		gmi.transform = glass_xf
 		root.add_child(gmi)
 		_col(Vector3(gw, gh, 0.05), glass_xf)
-		_backdrop(sx, o, u0, u1, uc, vc, gw, gh)
+		if spec.get("backdrop", true):
+			_backdrop(sx, o, u0, u1, uc, vc, gw, gh)
 		if o.get("cross", true):
 			_sbox(sx, Vector3(0.04, gh, 0.04), Vector3(uc, vc, -0.04), trim)
 			_sbox(sx, Vector3(gw, 0.04, 0.04), Vector3(uc, vc + gh * 0.12, -0.04), trim)

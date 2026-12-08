@@ -746,7 +746,7 @@ func _greenery() -> void:
 		var xfs := []
 		for i in 40:
 			var p := Vector2(_rng.randf_range(-100, 100), _rng.randf_range(-45, 45))
-			if _excluded(p, 0.8) or absf(p.y) < 7.5:
+			if _excluded(p, 1.3) or absf(p.y) < 7.5:
 				continue
 			xfs.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.7, 1.3)), Vector3(p.x, 0, p.y)))
 		Nature.multimesh(self, Nature.bush_mesh(kind), xfs, true, [], 0)

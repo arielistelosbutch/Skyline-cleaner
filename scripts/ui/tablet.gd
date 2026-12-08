@@ -497,7 +497,7 @@ func _profile() -> void:
 	_row(s, "Okna umytá drony", str(GameState.stats.get("drone_windows", 0)))
 	var an: Array[String] = []
 	for a in GameState.unlocked_areas:
-		an.append({"venkov": "Venkov", "predmesti": "Předměstí", "mesto": "Město", "velkomesto": "Velkoměsto"}.get(a, str(a)))
+		an.append({"venkov": "Venkov", "predmesti": "Předměstí", "mesto": "Město", "velkomesto": "Velkoměsto", "cesminova": "Cesmínová ulice"}.get(a, str(a)))
 	_row(s, "Odemčené oblasti", ", ".join(an))
 
 
@@ -516,7 +516,7 @@ func _company() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		v.add_child(row)
-		for d: Array in [["zakladna", "Základna (garáž)", 1], ["venkov", "Náves – Lipová Lhota", 1], ["predmesti", "Předměstí – Javorov", Suburb.UNLOCK_LEVEL], ["mesto", "Město – Brodec", City.UNLOCK_LEVEL], ["velkomesto", "Velkoměsto – Horizont", Metropolis.UNLOCK_LEVEL]]:
+		for d: Array in [["zakladna", "Základna (garáž)", 1], ["venkov", "Náves – Lipová Lhota", 1], ["predmesti", "Předměstí – Javorov", Suburb.UNLOCK_LEVEL], ["mesto", "Město – Brodec", City.UNLOCK_LEVEL], ["velkomesto", "Velkoměsto – Horizont", Metropolis.UNLOCK_LEVEL], ["cesminova", "Cesmínová ulice (Vánoce)", XmasStreet.UNLOCK_LEVEL]]:
 			var b := Button.new()
 			var dest: String = d[0]
 			b.text = d[1] if GameState.level >= int(d[2]) else "%s (od úrovně %d)" % [d[1], int(d[2])]
