@@ -104,6 +104,22 @@ static func forearm(b: MeshBuilder, wrist: Vector3, toward: Vector3) -> void:
 	_limb(b, cuff_end + d * 0.02, toward, 0.044, Cosmetics.sleeve())
 
 
+## Zúžená trubka podél +Y od y0 (poloměr r0) do y1 (poloměr r1) – rukávy, rukojeti.
+static func tube(b: MeshBuilder, y0: float, y1: float, r0: float, r1: float, c: Color, seg: int = 14) -> void:
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var p00 := d0 * r0 + Vector3(0, y0, 0)
+		var p01 := d1 * r0 + Vector3(0, y0, 0)
+		var p10 := d0 * r1 + Vector3(0, y1, 0)
+		var p11 := d1 * r1 + Vector3(0, y1, 0)
+		var out := (d0 + d1).normalized()
+		b.add_tri(p00, p01, p11, c, out)
+		b.add_tri(p00, p11, p10, c, out)
+
+
 ## Váleček z bodu a do bodu b o poloměru r.
 static func _limb(b: MeshBuilder, from: Vector3, to: Vector3, r: float, c: Color, kind: String = "cyl10") -> void:
 	var dv := to - from
@@ -127,12 +143,15 @@ static func held(t: ToolData) -> Node3D:
 			forearm(b, Vector3(-0.012, 0.025, 0.09), Vector3(-0.012, 0.025, 0.09) + arm_dir)
 			root.add_child(_mi(b.commit()))
 		"bottle":
-			var bottle := spray_bottle(t.color)
-			bottle.rotation = Vector3(0.0, 0.12, 0.0)
+			# lahev je v ruce výš, ať je vidět její tvar a barva
+			var up := Vector3(0, 0.075, 0)
+			var bottle := spray_bottle(t.color, t.id)
+			bottle.rotation = Vector3(0.0, 0.35, 0.0)
+			bottle.position = up
 			root.add_child(bottle)
 			var hb := MeshBuilder.new(4)
-			grip_hand(hb, Vector3(0.0, 0.062, 0.0), 0.016)
-			forearm(hb, Vector3(0.012, 0.0, 0.05), Vector3(0.012, 0.0, 0.05) + arm_dir)
+			grip_hand(hb, Vector3(0.0, 0.062, 0.0) + up, 0.016)
+			forearm(hb, Vector3(0.012, 0.0, 0.05) + up, Vector3(0.012, 0.0, 0.05) + up + arm_dir)
 			root.add_child(_mi(hb.commit()))
 		"sponge":
 			var b := MeshBuilder.new(3)
@@ -151,7 +170,10 @@ static func held(t: ToolData) -> Node3D:
 			b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.04, 0.014, 0.04)), Vector3(0, -0.066, -0.03)), Color(0.15, 0.15, 0.16), 0.0)
 			grip_hand(b, Vector3(0.0, -0.01, -0.03), 0.017)
 			forearm(b, Vector3(0.012, -0.06, 0.02), Vector3(0.012, -0.06, 0.02) + arm_dir)
-			root.add_child(_mi(b.commit()))
+			var smi := _mi(b.commit())
+			# stěrka v ruce mírně natočená, ať lišta nepřekrývá půl obrazu
+			smi.rotation = Vector3(0.0, 0.45, 0.18)
+			root.add_child(smi)
 		"brush":
 			var b := MeshBuilder.new(3)
 			# rotační hlava se štětinami ve chomáčích
@@ -168,20 +190,21 @@ static func held(t: ToolData) -> Node3D:
 			forearm(b, Vector3(0.012, -0.06, 0.0), Vector3(0.012, -0.06, 0.0) + arm_dir)
 			root.add_child(_mi(b.commit()))
 		_:
-			# zmačkaný hadr pod dlaní, jeden cíp visí dolů
-			var rag := _mi(rag_mesh())
-			var rm := StandardMaterial3D.new()
-			rm.vertex_color_use_as_albedo = true
-			rm.albedo_color = t.color
-			rm.roughness = 1.0
-			rm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			rag.material_override = rm
-			rag.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.FORWARD, 0.2) * Basis.from_scale(Vector3(0.95, 0.95, 1.6)), Vector3(0.0, 0.0, 0.0))
-			root.add_child(rag)
+			# hadr pod dlaní s fyzikou látky – okraje visí a houpou se při chůzi a otáčení
+			var micro := t.id == "rag_micro"
+			var cloth := ClothRag.new(Vector2(0.27, 0.24) if micro else Vector2(0.25, 0.22), "micro" if micro else "rag")
+			cloth.plane = Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, 0.25)
+			cloth.pin_center = Vector2(0.01, -0.01)
+			cloth.pin_radii = Vector2(0.075, 0.07)
+			cloth.repin()
+			cloth.auto = true
+			var lift := Vector3(0, 0.05, 0)
+			cloth.auto_offset = Transform3D(Basis.IDENTITY, Vector3(0, 0.012, 0.0) + lift)
+			cloth.mat.albedo_color = t.color
+			root.add_child(cloth)
 			var rb := MeshBuilder.new(3)
-			rb.add_box(Vector3(0.05, 0.07, 0.006), Vector3(0.07, -0.04, 0.025), t.color.darkened(0.06), Basis(Vector3.FORWARD, -0.25) * Basis(Vector3.UP, 0.4), 0.0)
-			flat_hand(rb, Vector3(0.0, 0.035, 0.01))
-			forearm(rb, Vector3(0.01, 0.03, 0.07), Vector3(0.01, 0.03, 0.07) + arm_dir)
+			flat_hand(rb, Vector3(0.0, 0.035, 0.01) + lift)
+			forearm(rb, Vector3(0.01, 0.03, 0.07) + lift, Vector3(0.01, 0.03, 0.07) + lift + arm_dir)
 			root.add_child(_mi(rb.commit()))
 	if t.auto_dose > 0.0:
 		# elektrický stěrač: průhledná nádržka a tělo s motorem pod lištou
@@ -267,42 +290,138 @@ static func _mi(m: Mesh) -> MeshInstance3D:
 	return mi
 
 
-static func spray_bottle(color: Color) -> Node3D:
+## Rozprašovač – každý přípravek má vlastní lahev (style = id přípravku):
+## základní saponát kulatá, odmašťovač hranatá s úchopem, profesionální štíhlá
+## dvoubarevná, speciální chemie baculatá s pojistkou. Hlava s tryskou nahoře (-Z = tryska).
+static func spray_bottle(color: Color, style: String = "") -> Node3D:
 	var b := MeshBuilder.new(11)
-	var white := Color(0.95, 0.95, 0.95)
-	# tělo lahve se zaobleným ramenem a hrdlem
-	b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.07, 0.13, 0.052)), Vector3(0, -0.03, 0)), color, 0.0)
-	b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.07, 0.04, 0.052)), Vector3(0, 0.035, 0)), color, 0.0)
-	b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.068, 0.012, 0.05)), Vector3(0, -0.095, 0)), color.darkened(0.15), 0.0)
-	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.03, 0.03, 0.03)), Vector3(0, 0.065, 0)), white, 0.0)
-	# hlava rozprašovače s tryskou a spouští
-	b.add_box(Vector3(0.036, 0.034, 0.075), Vector3(0, 0.098, -0.016), white, Basis.IDENTITY, 0.0)
-	b.add_box(Vector3(0.03, 0.012, 0.06), Vector3(0, 0.12, -0.012), white.darkened(0.06), Basis(Vector3.RIGHT, 0.12), 0.0)
-	b.add("cyl10", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.016, 0.02, 0.016)), Vector3(0, 0.103, -0.062)), Color(0.2, 0.2, 0.2), 0.0)
-	b.add_box(Vector3(0.012, 0.05, 0.014), Vector3(0, 0.068, -0.043), white, Basis(Vector3.RIGHT, -0.25), 0.0)
-	# etiketa
-	b.add_box(Vector3(0.05, 0.06, 0.004), Vector3(0, -0.03, -0.027), Color(1.0, 0.86, 0.3) if color.h > 0.15 or color.s < 0.3 else Color(0.95, 0.95, 0.9), Basis.IDENTITY, 0.0)
-	b.add_box(Vector3(0.036, 0.008, 0.002), Vector3(0, -0.015, -0.0295), Color(0.2, 0.3, 0.45), Basis.IDENTITY, 0.0)
+	var white := Color(0.96, 0.96, 0.95)
+	var head_c := white
+	var top := 0.06
+	match style:
+		"degreaser":
+			# hranatá lahev s prohlubní na prsty a šikmým ramenem
+			b.add_box(Vector3(0.074, 0.13, 0.046), Vector3(0, -0.03, 0), color, Basis.IDENTITY, 0.0)
+			for sx: float in [-1.0, 1.0]:
+				b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.018, 0.13, 0.046)), Vector3(sx * 0.037, -0.03, 0)), color, 0.0)
+			b.add_box(Vector3(0.082, 0.02, 0.04), Vector3(0, -0.015, 0.0), color.darkened(0.18), Basis.IDENTITY, 0.0)
+			b.add("prism", Transform3D(Basis.from_scale(Vector3(0.09, 0.035, 0.046)), Vector3(0, 0.052, 0)), color, 0.0)
+			b.add_box(Vector3(0.056, 0.05, 0.004), Vector3(0, -0.055, -0.024), Color(0.98, 0.95, 0.85), Basis.IDENTITY, 0.0)
+			b.add_box(Vector3(0.04, 0.012, 0.002), Vector3(0, -0.04, -0.0265), Color(0.85, 0.2, 0.15), Basis.IDENTITY, 0.0)
+			head_c = Color(0.2, 0.2, 0.22)
+			top = 0.07
+		"detergent_pro":
+			# štíhlá vysoká lahev, bílý horní díl, dlouhá spoušť
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.058, 0.15, 0.058)), Vector3(0, -0.035, 0)), color, 0.0)
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.06, 0.05, 0.06)), Vector3(0, 0.03, 0)), white, 0.0)
+			b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.06, 0.03, 0.06)), Vector3(0, 0.055, 0)), white, 0.0)
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.062, 0.008, 0.062)), Vector3(0, 0.005, 0)), Color(0.2, 0.25, 0.3), 0.0)
+			b.add_box(Vector3(0.006, 0.09, 0.004), Vector3(0, -0.04, -0.03), Color(0.98, 0.98, 0.98), Basis.IDENTITY, 0.0)
+			head_c = Color(0.18, 0.22, 0.28)
+			top = 0.08
+		"chem_special":
+			# baculatá lahev s pojistným kroužkem a výstražným pruhem (bezpečná chemie)
+			b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.085, 0.11, 0.07)), Vector3(0, -0.035, 0)), color, 0.0)
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.07, 0.02, 0.06)), Vector3(0, -0.088, 0)), color.darkened(0.2), 0.0)
+			b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.036, 0.03, 0.036)), Vector3(0, 0.03, 0)), color.darkened(0.1), 0.0)
+			b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.042, 0.01, 0.042)), Vector3(0, 0.044, 0)), Color(0.98, 0.8, 0.2), 0.0)
+			b.add_box(Vector3(0.06, 0.03, 0.004), Vector3(0, -0.03, -0.034), Color(0.98, 0.8, 0.2), Basis.IDENTITY, 0.0)
+			for k in 3:
+				b.add_box(Vector3(0.008, 0.03, 0.002), Vector3(-0.02 + k * 0.02, -0.03, -0.0365), Color(0.15, 0.15, 0.15), Basis(Vector3.BACK, 0.5), 0.0)
+			head_c = Color(0.3, 0.3, 0.33)
+			top = 0.07
+		_:
+			# klasická kulatá lahev se zaobleným ramenem a etiketou s kapkou
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.07, 0.13, 0.052)), Vector3(0, -0.03, 0)), color, 0.0)
+			b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.07, 0.04, 0.052)), Vector3(0, 0.035, 0)), color, 0.0)
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.068, 0.012, 0.05)), Vector3(0, -0.095, 0)), color.darkened(0.15), 0.0)
+			b.add_box(Vector3(0.05, 0.06, 0.004), Vector3(0, -0.03, -0.027), Color(0.98, 0.98, 0.95), Basis.IDENTITY, 0.0)
+			b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.016, 0.02, 0.003)), Vector3(0, -0.035, -0.0295)), color.darkened(0.2), 0.0)
+			b.add("cone7", Transform3D(Basis.from_scale(Vector3(0.012, 0.014, 0.003)), Vector3(0, -0.022, -0.0295)), color.darkened(0.2), 0.0)
+	# hrdlo a hlava rozprašovače s tryskou, spouští a otočnou krytkou
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.03, 0.03, 0.03)), Vector3(0, top, 0)), white.darkened(0.05), 0.0)
+	b.add_box(Vector3(0.036, 0.034, 0.075), Vector3(0, top + 0.033, -0.016), head_c, Basis.IDENTITY, 0.0)
+	b.add_box(Vector3(0.03, 0.012, 0.06), Vector3(0, top + 0.055, -0.012), head_c.lightened(0.08), Basis(Vector3.RIGHT, 0.12), 0.0)
+	b.add_box(Vector3(0.022, 0.022, 0.012), Vector3(0, top + 0.038, -0.058), color.lightened(0.2), Basis.IDENTITY, 0.0)
+	b.add("cyl10", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.008, 0.006, 0.008)), Vector3(0, top + 0.038, -0.066)), Color(0.15, 0.15, 0.15), 0.0)
+	b.add_box(Vector3(0.013, 0.05, 0.015), Vector3(0, top + 0.003, -0.043), head_c, Basis(Vector3.RIGHT, -0.25), 0.0)
 	var root := Node3D.new()
-	root.add_child(_mi(b.commit()))
+	var mi := _mi(b.commit(Mats.vc_glossy()))
+	root.add_child(mi)
 	return root
 
 
 ## Houbička se zaoblenými hranami a zelenou drsnou vrstvou.
 static func _sponge(b: MeshBuilder, basis: Basis, at: Vector3, c: Color) -> void:
-	b.add_box(Vector3(0.13, 0.042, 0.082), at + basis * Vector3(0, 0, 0), c, basis, 0.0)
-	b.add_box(Vector3(0.122, 0.05, 0.074), at + basis * Vector3(0, 0, 0), c.darkened(0.04), basis, 0.0)
-	b.add_box(Vector3(0.126, 0.014, 0.078), at + basis * Vector3(0, 0.031, 0), Color(0.25, 0.55, 0.3), basis, 0.0)
+	# lokálně: X délka, Y výška (zelená drsná strana nahoře), Z šířka
+	sponge_block(b, Transform3D(basis * Basis(Vector3.RIGHT, -PI * 0.5), at + basis * Vector3(0, -0.022, 0)), c, Color(0.22, 0.52, 0.3), Vector3(0.13, 0.082, 0.045))
+
+
+## Houbička se zaoblenými hranami, prohlubní na prsty, póry a zelenou drsnou vrstvou.
+## Lokálně: X délka, Y šířka, +Z výška (spodek v z = 0, drsná vrstva nahoře).
+static func sponge_block(b: MeshBuilder, xf: Transform3D, c: Color, pad: Color, sz: Vector3) -> void:
+	var r := 0.012
+	var hx := sz.x * 0.5
+	var hy := sz.y * 0.5
+	var h := sz.z
+	var bs := xf.basis
+	b.add_box(Vector3(sz.x - r * 2.0, sz.y, h), xf * Vector3(0, 0, h * 0.5), c, bs, 0.0)
+	b.add_box(Vector3(sz.x, sz.y - r * 2.0, h), xf * Vector3(0, 0, h * 0.5), c, bs, 0.0)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			b.add("cyl10", Transform3D(bs * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(r * 2.0, h, r * 2.0)), xf * Vector3(sx * (hx - r), sy * (hy - r), h * 0.5)), c, 0.0)
+	# prohlubeň na prsty po stranách (tmavší pás)
+	for sy: float in [-1.0, 1.0]:
+		b.add_box(Vector3(sz.x * 0.5, 0.004, h * 0.45), xf * Vector3(0, sy * (hy + 0.0005), h * 0.55), c.darkened(0.12), bs, 0.0)
+	# póry na bocích a vespod
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for k in 40:
+		var side := k % 4
+		var p: Vector3
+		match side:
+			0:
+				p = Vector3(rng.randf_range(-hx + r, hx - r), -hy - 0.0008, rng.randf_range(0.006, h - 0.006))
+			1:
+				p = Vector3(rng.randf_range(-hx + r, hx - r), hy + 0.0008, rng.randf_range(0.006, h - 0.006))
+			2:
+				p = Vector3(hx + 0.0008, rng.randf_range(-hy + r, hy - r), rng.randf_range(0.006, h - 0.006))
+			_:
+				p = Vector3(-hx - 0.0008, rng.randf_range(-hy + r, hy - r), rng.randf_range(0.006, h - 0.006))
+		var s := rng.randf_range(0.004, 0.008)
+		b.add("sphere", Transform3D(bs * Basis.from_scale(Vector3(s, s, s)), xf * p), c.darkened(0.22), 0.0)
+	# drsná vrstva s vlákny
+	b.add_box(Vector3(sz.x - 0.004, sz.y - 0.004, 0.012), xf * Vector3(0, 0, h + 0.006), pad, bs, 0.0)
+	for k in 28:
+		var p2 := Vector3(rng.randf_range(-hx + 0.006, hx - 0.006), rng.randf_range(-hy + 0.006, hy - 0.006), h + 0.0125)
+		b.add_box(Vector3(rng.randf_range(0.01, 0.02), 0.002, 0.0015), xf * p2, pad.darkened(rng.randf_range(0.1, 0.3)), bs * Basis(Vector3.BACK, rng.randf() * PI), 0.0)
 
 
 ## Hlava stěrky: hliníkový žlab s koncovkami, gumová lišta, úchyt rukojeti.
 static func _squeegee_head(b: MeshBuilder, w: float, at: Vector3, handle_c: Color, hb: Basis = Basis.IDENTITY) -> void:
-	b.add_box(Vector3(w, 0.026, 0.024), at, Color(0.78, 0.8, 0.84), hb, 0.0)
-	b.add_box(Vector3(w - 0.01, 0.006, 0.026), at + hb * Vector3(0, 0.011, 0), Color(0.88, 0.9, 0.93), hb, 0.0)
-	b.add_box(Vector3(w - 0.008, 0.014, 0.008), at + hb * Vector3(0, 0.019, 0), Color(0.08, 0.08, 0.09), hb, 0.0)
+	# v ruce: lišta nahoře (+Y), rukojeť dolů – stejný model jako u skla, jen otočený
+	squeegee_channel(b, Transform3D(hb * Basis(Vector3.RIGHT, PI * 0.5), at + hb * Vector3(0, 0.022, 0)), w, handle_c)
+
+
+## Žlab stěrky s gumou a koncovkami. Lokálně: X podél lišty, guma v počátku
+## míří do -Z (ke sklu), žlab je za ní v +Z, úchyt rukojeti dole (-Y).
+static func squeegee_channel(b: MeshBuilder, xf: Transform3D, w: float, accent: Color) -> void:
+	var bs := xf.basis
+	var alu := Color(0.8, 0.82, 0.86)
+	var rubber := Color(0.08, 0.08, 0.09)
+	# guma: tělo a tenký břit
+	b.add_box(Vector3(w - 0.006, 0.01, 0.014), xf * Vector3(0, 0, 0.007), rubber, bs, 0.0)
+	b.add_box(Vector3(w - 0.006, 0.004, 0.005), xf * Vector3(0, 0, -0.0015), rubber.lightened(0.08), bs, 0.0)
+	# hliníkový žlab se dvěma hranami a drážkou
+	b.add_box(Vector3(w, 0.026, 0.02), xf * Vector3(0, 0, 0.024), alu, bs, 0.0)
+	b.add_box(Vector3(w - 0.004, 0.004, 0.022), xf * Vector3(0, 0.011, 0.024), alu.lightened(0.15), bs, 0.0)
+	b.add_box(Vector3(w - 0.004, 0.003, 0.0215), xf * Vector3(0, -0.004, 0.024), alu.darkened(0.25), bs, 0.0)
+	# koncovky v barvě nástroje
 	for s: float in [-1.0, 1.0]:
-		b.add_box(Vector3(0.008, 0.03, 0.028), at + hb * Vector3(s * w * 0.5, 0, 0), Color(0.15, 0.15, 0.16), hb, 0.0)
-	b.add_box(Vector3(0.05, 0.03, 0.032), at + hb * Vector3(0, -0.018, 0.004), handle_c.darkened(0.2), hb, 0.0)
+		b.add_box(Vector3(0.01, 0.03, 0.03), xf * Vector3(s * (w * 0.5 + 0.002), 0, 0.02), accent.darkened(0.15), bs, 0.0)
+	# objímka rukojeti se šroubkem
+	b.add_box(Vector3(0.056, 0.034, 0.028), xf * Vector3(0, -0.016, 0.03), accent, bs, 0.0)
+	b.add("cyl10", Transform3D(bs * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.012, 0.004, 0.012)), xf * Vector3(0, -0.016, 0.045)), alu, 0.0)
 
 
 ## Kontaktní model nástroje u skla v pracovním režimu.
@@ -334,27 +453,50 @@ static func contact_mesh(t: ToolData) -> ArrayMesh:
 			return b.commit()
 		"sponge":
 			var b := MeshBuilder.new(9)
-			b.add_box(Vector3(0.15, 0.1, 0.045), Vector3(0, 0, 0.022), Color(1, 1, 1), Basis.IDENTITY, 0.004)
-			b.add_box(Vector3(0.15, 0.1, 0.014), Vector3(0, 0, 0.05), Color(0.35, 0.62, 0.38), Basis.IDENTITY, 0.0)
+			# barvu dává materiál (vlhkost, špína) – proto bílá a světle zelená
+			sponge_block(b, Transform3D.IDENTITY, Color(1, 1, 1), Color(0.42, 0.72, 0.42), Vector3(0.15, 0.1, 0.045))
 			return b.commit()
 		"brush":
 			# jen rotační kotouč se štětinami – tělo strojku je zvlášť (brush_body_mesh) a netočí se
 			var b := MeshBuilder.new(9)
 			var k := t.radius / 0.075
-			b.add("cyl16", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.15 * k, 0.03, 0.15 * k)), Vector3(0, 0, 0.015)), Color(0.95, 0.95, 0.9), 0.06)
-			b.add("cyl16", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.16 * k, 0.022, 0.16 * k)), Vector3(0, 0, 0.04)), Color(0.2, 0.2, 0.22), 0.0)
-			b.add_box(Vector3(0.03, 0.15 * k, 0.012), Vector3(0, 0, 0.003), Color(0.85, 0.85, 0.8), Basis.IDENTITY, 0.0)
-			b.add_box(Vector3(0.012, 0.13 * k, 0.004), Vector3(0, 0, 0.053), Color(0.95, 0.75, 0.2), Basis.IDENTITY, 0.0)
+			var rr := 0.075 * k
+			# kotouč s chomáčky štětin ve třech kruzích (bílé a žluté), náboj s logem
+			b.add("cyl16", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(rr * 2.1, 0.016, rr * 2.1)), Vector3(0, 0, 0.034)), Color(0.18, 0.19, 0.21), 0.0)
+			b.add("cyl16", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(rr * 2.0, 0.006, rr * 2.0)), Vector3(0, 0, 0.043)), t.color.darkened(0.1), 0.0)
+			for ring in 3:
+				var rad := rr * (0.3 + ring * 0.3)
+				var cnt := 6 + ring * 6
+				for i in cnt:
+					var a := TAU * (i + ring * 0.5) / cnt
+					var col := Color(0.97, 0.96, 0.9) if (i + ring) % 3 != 0 else Color(0.98, 0.8, 0.25)
+					b.add("cyl6", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.017, 0.03, 0.017)), Vector3(cos(a) * rad, sin(a) * rad, 0.013)), col, 0.0)
+			b.add("cyl10", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.026, 0.03, 0.026)), Vector3(0, 0, 0.013)), Color(0.2, 0.2, 0.22), 0.0)
+			# výrazná značka na kotouči, ať je vidět, že se točí
+			b.add_box(Vector3(0.01, rr * 1.7, 0.003), Vector3(0, 0, 0.0475), Color(0.98, 0.8, 0.25), Basis.IDENTITY, 0.0)
 			return b.commit()
 		"squeegee":
 			var b := MeshBuilder.new(9)
 			var w := t.blade_width
-			b.add_box(Vector3(w - 0.006, 0.012, 0.016), Vector3(0, 0, 0.008), Color(0.12, 0.12, 0.13), Basis.IDENTITY, 0.0)
-			b.add_box(Vector3(w, 0.03, 0.022), Vector3(0, -0.012, 0.026), Color(0.76, 0.78, 0.82), Basis.IDENTITY, 0.0)
-			b.add("cyl10", Transform3D(Basis(Vector3.RIGHT, -0.55) * Basis.from_scale(Vector3(0.03, 0.17, 0.03)), Vector3(0, -0.085, 0.075)), t.color, 0.0)
+			squeegee_channel(b, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0015)), w, t.color)
+			# rukojeť: od objímky šikmo dolů a od skla, pogumovaný úchop s drážkami
+			var hb := Basis(Vector3.RIGHT, -0.55)
+			var h0 := Vector3(0, -0.03, 0.04)
+			var hx := Transform3D(hb, h0)
+			_limb(b, hx * Vector3(0, 0, 0), hx * Vector3(0, -0.06, 0), 0.012, Color(0.8, 0.82, 0.86))
+			_limb(b, hx * Vector3(0, -0.06, 0), hx * Vector3(0, -0.2, 0), 0.0165, t.color)
+			for k in 5:
+				_limb(b, hx * Vector3(0, -0.085 - k * 0.022, 0), hx * Vector3(0, -0.093 - k * 0.022, 0), 0.0185, t.color.darkened(0.35))
+			b.add("sphere", Transform3D(hb * Basis.from_scale(Vector3(0.038, 0.02, 0.038)), hx * Vector3(0, -0.2, 0)), Color(0.15, 0.15, 0.16), 0.0)
 			if t.auto_dose > 0.0:
-				b.add_box(Vector3(0.1, 0.07, 0.06), Vector3(0, -0.06, 0.07), Color(0.55, 0.8, 0.95), Basis.IDENTITY, 0.0)
-				b.add_box(Vector3(0.11, 0.05, 0.07), Vector3(0, -0.11, 0.09), t.color.darkened(0.2), Basis.IDENTITY, 0.0)
+				# elektrický stěrač: průhledná nádržka s vodou, tělo s motorkem, kontrolka a tryska
+				var eb := Basis(Vector3.RIGHT, -0.35)
+				b.add_box(Vector3(0.1, 0.075, 0.055), Vector3(0, -0.07, 0.07), Color(0.7, 0.88, 0.98), eb, 0.0)
+				b.add_box(Vector3(0.092, 0.045, 0.05), Vector3(0, -0.085, 0.07), Color(0.35, 0.68, 0.95), eb, 0.0)
+				b.add_box(Vector3(0.11, 0.05, 0.07), Vector3(0, -0.125, 0.1), t.color.darkened(0.2), eb, 0.0)
+				b.add_box(Vector3(0.016, 0.008, 0.01), Vector3(0.03, -0.11, 0.136), Color(0.3, 1.0, 0.45), eb, 0.0)
+				for i in 5:
+					b.add("cyl6", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.006, 0.006, 0.006)), Vector3(-w * 0.35 + i * w * 0.175, 0.017, 0.03)), Color(0.15, 0.15, 0.16), 0.0)
 			return b.commit()
 	return rag_mesh()
 

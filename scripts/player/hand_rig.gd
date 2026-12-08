@@ -31,9 +31,19 @@ var _bottle_t := 0.0
 var _base_color := Color(0.86, 0.74, 0.45)
 var _visual := "rag"
 var _bottle_color := Color(0.3, 0.72, 0.86)
+var _bottle_id := "detergent_basic"
 ## Ždímání [R]: krátká animace (nástroj se zmáčkne a odstoupí od skla) a kapky.
 var _wring_t := 0.0
 var _drips: CPUParticles3D
+## Hadr s fyzikou látky (jen u hadrů) a kloub lokte mezi rukávy.
+var cloth: ClothRag
+var _cloth_kind := ""
+var elbow_ball: MeshInstance3D
+## Dlaně s různě pokrčenými prsty (0 = položené na hadru, 1 = pokrčené).
+var _hand_meshes: Array[ArrayMesh] = []
+var _curl := 0.3
+var _press_kick := 0.0
+var _was_press := false
 
 
 func _ready() -> void:
@@ -49,9 +59,13 @@ func _ready() -> void:
 	rag_node.material_override = _rag_mat
 	add_child(rag_node)
 
+	for k in 6:
+		_hand_meshes.append(_make_hand_mesh(k / 5.0))
 	palm = MeshInstance3D.new()
-	palm.mesh = _make_hand_mesh()
+	palm.mesh = _hand_meshes[2]
 	add_child(palm)
+	elbow_ball = MeshInstance3D.new()
+	add_child(elbow_ball)
 
 	forearm = MeshInstance3D.new()
 	add_child(forearm)
@@ -111,7 +125,7 @@ func _ready() -> void:
 	_drips.mesh = dq
 	add_child(_drips)
 
-	for mi in [rag_node, palm, forearm, upper_arm, grip, brush_body]:
+	for mi in [rag_node, palm, forearm, upper_arm, grip, brush_body, elbow_ball]:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -133,6 +147,22 @@ func begin(tool: ToolData) -> void:
 	grip.visible = _tele or _visual == "squeegee" or _visual == "brush"
 	grip.mesh = _grip_thick if (_visual == "brush" and not _tele) else _grip_thin
 	palm.visible = not grip.visible and _visual != "finger"
+	# hadry: látka s fyzikou místo pevného modelu
+	if _visual == "rag":
+		var kind := "micro" if tool.id == "rag_micro" else "rag"
+		if cloth == null or _cloth_kind != kind:
+			if cloth:
+				cloth.queue_free()
+			cloth = ClothRag.new(Vector2(0.27, 0.24) if kind == "micro" else Vector2(0.25, 0.22), kind)
+			_cloth_kind = kind
+			add_child(cloth)
+		cloth.visible = true
+		cloth._ready_sim = false
+		rag_node.visible = false
+	else:
+		if cloth:
+			cloth.visible = false
+		rag_node.visible = true
 	visible = true
 	_roll = 0.0
 	_tilt = Vector2.ZERO
@@ -140,14 +170,17 @@ func begin(tool: ToolData) -> void:
 
 func end() -> void:
 	visible = false
+	if cloth:
+		cloth.visible = false
 	bottle.visible = false
 
 
 func flash_bottle(t: ToolData = null) -> void:
-	if t and t.color != _bottle_color:
+	if t and (t.color != _bottle_color or t.id != _bottle_id):
+		_bottle_id = t.id
 		_bottle_color = t.color
 		var old := bottle
-		bottle = ToolVisuals.spray_bottle(_bottle_color)
+		bottle = ToolVisuals.spray_bottle(_bottle_color, t.id)
 		bottle.visible = false
 		add_child(bottle)
 		old.queue_free()
@@ -185,7 +218,16 @@ func pose(c: CleaningController, delta: float) -> void:
 		_wring_t = maxf(0.0, _wring_t - delta)
 		wr = sin(clampf(_wring_t / 0.7, 0.0, 1.0) * PI)
 	var gap := lerpf(0.035, 0.004, c.press) + wr * 0.09
+	# krátké „dosednutí" ruky při přitlačení
+	if c.pressing and not _was_press:
+		_press_kick = 1.0
+	_was_press = c.pressing
+	_press_kick = maxf(0.0, _press_kick - delta * 5.0)
+	gap -= sin(_press_kick * PI) * 0.004
+	var hv := c.heavy()
 	var contact := w.plane_to_world(c.rag, gap)
+	# nasáklý hadr táhne ruku dolů, když ho hráč netlačí na sklo
+	contact -= up * hv * 0.018 * (1.0 - c.press)
 	var base := Basis(right, up, n)
 	var squeegee := _visual == "squeegee"
 	var rb: Basis
@@ -210,12 +252,23 @@ func pose(c: CleaningController, delta: float) -> void:
 	rag_node.global_transform = Transform3D(rxf, contact)
 	if wr > 0.0:
 		_drips.global_position = contact - up * 0.05 + n * 0.02
+	# prsty: na sklo přitlačené leží, ve vzduchu se pokrčí; při ždímání sevřou
+	var curl_t := lerpf(0.55, 0.1, c.press) + wr * 0.6 + clampf(c.speed * 0.15, 0.0, 0.15)
+	_curl = lerpf(_curl, clampf(curl_t, 0.0, 1.0), 1.0 - exp(-10.0 * delta))
+	palm.mesh = _hand_meshes[clampi(int(round(_curl * 5.0)), 0, 5)]
 
 	# Barva hadru postupně tmavne od setřené špíny, vlhký hadr je tmavší.
 	var col := _base_color.lerp(Color(0.45, 0.38, 0.3), c.rag_dirt * 0.6)
 	# suchý nástroj je světlejší, nasáklý tmavší
 	col = col.lightened(0.12 * (1.0 - c.moisture)).darkened(c.moisture * 0.3)
 	_rag_mat.albedo_color = col
+	if cloth and cloth.visible:
+		cloth.heavy = hv
+		cloth.mat.albedo_color = col
+		var cb := Basis(n, _roll) * Basis(right, _tilt.y * 0.6) * Basis(up, _tilt.x * 0.6) * base
+		cloth.step(Transform3D(cb, contact), delta, w.global_position, n, c.press, wr)
+		if wr > 0.0:
+			_drips.global_position = cloth.lowest_point()
 
 	var palm_pos := contact + n * (0.022 + 0.008 * (1.0 - c.press)) - up * 0.01
 	var cam := c.camera_xf
@@ -266,11 +319,12 @@ func pose(c: CleaningController, delta: float) -> void:
 		palm.global_transform = Transform3D(rb, palm_pos)
 		wrist = palm_pos + n * 0.02 - up * 0.075 + right * 0.01
 
-	var shoulder := cam.origin + cam.basis * Vector3(0.42, -0.55, 0.05)
+	var shoulder := cam.origin + cam.basis * Vector3(0.34, -0.6, 0.12)
 	var mid := (shoulder + wrist) * 0.5
-	var elbow := mid - up * 0.1 + right * 0.12 + n * 0.08
+	var elbow := mid - up * 0.15 + right * 0.08 + n * 0.1
 	_place_limb(forearm, wrist, elbow)
 	_place_limb(upper_arm, elbow, shoulder)
+	elbow_ball.global_position = elbow
 
 	# Levá ruka se sprejem se krátce objeví při stříknutí.
 	if _bottle_t > 0.0:
@@ -304,7 +358,7 @@ func _place_limb(mi: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	mi.global_transform = Transform3D(b * Basis.from_scale(Vector3(1.0, length, 1.0)), from)
 
 
-func _make_hand_mesh() -> ArrayMesh:
+func _make_hand_mesh(curl: float = 0.3) -> ArrayMesh:
 	# Dlaň v pracovní rukavici položená na hadru, prsty mírně rozevřené
 	# (lokálně: +Y = k prstům, +Z = od skla). Články prstů s klouby, palec stranou.
 	var b := MeshBuilder.new(9)
@@ -317,14 +371,19 @@ func _make_hand_mesh() -> ArrayMesh:
 		var length: float = [0.058, 0.068, 0.066, 0.053][f]
 		var spread := (f - 1.5) * 0.08
 		var dir := Vector3(-sin(spread), cos(spread), 0.0)
+		# články se ohýbají ke sklu (-Z) podle pokrčení; poslední článek víc
 		var k0 := Vector3(x, 0.036, 0.002)
-		var k1 := k0 + dir * length * 0.55 + Vector3(0, 0, -0.003)
-		var k2 := k1 + dir * length * 0.45 + Vector3(0, 0, -0.004)
-		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.021), k0), g, 0.0)
-		ToolVisuals._limb(b, k0, k1, 0.0092, g, "cyl6")
-		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.018), k1), g, 0.0)
-		ToolVisuals._limb(b, k1, k2, 0.0085, g, "cyl6")
-		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.017), k2), gp, 0.0)
+		var a1 := 0.15 + curl * 0.55
+		var a2 := a1 + 0.2 + curl * 0.75
+		var k1 := k0 + (dir * cos(a1) - Vector3(0, 0, sin(a1))) * length * 0.55
+		var k2 := k1 + (dir * cos(a2) - Vector3(0, 0, sin(a2))) * length * 0.45
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.022), k0), g, 0.0)
+		ToolVisuals._limb(b, k0, k1, 0.0098, g, "cyl10")
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.0195), k1), g, 0.0)
+		ToolVisuals._limb(b, k1, k2, 0.009, g, "cyl10")
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.018), k2), gp, 0.0)
+		# polstrování kloubů na hřbetu rukavice
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.016, 0.012, 0.008)), k0 + Vector3(0, 0.002, 0.009)), gp.lightened(0.1), 0.0)
 	var t0 := Vector3(-0.038, -0.02, 0.004)
 	var t1 := t0 + Vector3(-0.026, 0.022, -0.002)
 	var t2 := t1 + Vector3(-0.012, 0.022, -0.004)
@@ -332,20 +391,29 @@ func _make_hand_mesh() -> ArrayMesh:
 	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.022), t1), g, 0.0)
 	ToolVisuals._limb(b, t1, t2, 0.0105, g, "cyl6")
 	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.019), t2), gp, 0.0)
-	# manžeta rukavice u zápěstí
-	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.07, 0.03, 0.05)), Vector3(0, -0.068, 0.006)), ToolVisuals.CUFF, 0.0)
+	# manžeta rukavice u zápěstí se suchým zipem
+	b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.072, 0.034, 0.052)), Vector3(0, -0.068, 0.006)), ToolVisuals.CUFF, 0.0)
+	b.add_box(Vector3(0.05, 0.016, 0.006), Vector3(0.004, -0.066, 0.032), ToolVisuals.CUFF.darkened(0.25), Basis.IDENTITY, 0.0)
 	return b.commit()
 
 
 ## Rukávy v barvě pracovního oblečení (Cosmetics, mění se v tabletu).
 func _build_sleeves() -> void:
 	var sl := Cosmetics.sleeve()
+	# předloktí: manžeta rukavice, zúžený rukáv s lemem a záhyby u lokte (osa +Y = k lokti)
 	var fb := MeshBuilder.new(5)
-	fb.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.085, 0.86, 0.08)), Vector3(0, 0.57, 0)), sl, 0.04)
-	fb.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.095, 0.05, 0.09)), Vector3(0, 0.15, 0)), sl.darkened(0.2), 0.02)
-	fb.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.068, 0.11, 0.064)), Vector3(0, 0.055, 0)), ToolVisuals.CUFF, 0.0)
-	fb.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.074, 0.02, 0.07)), Vector3(0, 0.115, 0)), ToolVisuals.CUFF.darkened(0.2), 0.0)
+	ToolVisuals.tube(fb, 0.0, 0.12, 0.034, 0.037, ToolVisuals.CUFF)
+	ToolVisuals.tube(fb, 0.1, 0.125, 0.038, 0.039, ToolVisuals.CUFF.darkened(0.2))
+	ToolVisuals.tube(fb, 0.12, 0.18, 0.043, 0.044, sl.darkened(0.18))
+	ToolVisuals.tube(fb, 0.17, 1.0, 0.038, 0.046, sl)
+	for k in 3:
+		var y := 0.7 + k * 0.09
+		ToolVisuals.tube(fb, y, y + 0.035, 0.045 + k * 0.0015, 0.047 + k * 0.0015, sl.darkened(0.08))
 	forearm.mesh = fb.commit()
 	var ub := MeshBuilder.new(6)
-	ub.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.09, 1.0, 0.085)), Vector3(0, 0.5, 0)), sl, 0.04)
+	ToolVisuals.tube(ub, 0.0, 1.0, 0.047, 0.054, sl)
+	ToolVisuals.tube(ub, 0.3, 0.33, 0.05, 0.051, sl.darkened(0.08))
 	upper_arm.mesh = ub.commit()
+	var eb := MeshBuilder.new(7)
+	eb.add("sphere_hi", Transform3D(Basis.from_scale(Vector3.ONE * 0.096), Vector3.ZERO), sl.darkened(0.04), 0.0)
+	elbow_ball.mesh = eb.commit()
