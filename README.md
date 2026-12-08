@@ -252,6 +252,9 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
   záclonkami a lampou, schody do sklepa s černým zábradlím, popelnice; na zahradě strom s domkem v koruně,
   houpačka, kůlna a sněhulák.
   Cestička od schodů vede kolmo na chodník, cedule a schránka stojí stranou.
+- Ikonické místnosti jsou poznat zvenku: kuchyň za zadním oknem přístavby (tmavé skříňky, zeleno-černé
+  kachličky, ostrůvek se stoličkami, visící hrnce, červené záclony), prosklení vedle černých vchodových
+  dveří s výhledem na schodiště a podkrovní pokoj za vikýřem (postel s kostkovanou dekou, hračky, praporek).
 - Cihly: `shaders/brick.gdshader` (z dálky se slijí, bez moaré). HouseBuilder umí `wall_material`,
   `roof: "none"` a `backdrop: false`.
 
