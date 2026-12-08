@@ -241,6 +241,19 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 - **Režim Perfekcionista** (Nastavení): okno je hotové až na 99,5 % a samo se nedočistí, zakázky ale platí o 15 % víc.
   Roboti a drony dočišťují jako dřív.
 
+### Pěkné mytí: ruka, hadr a nástroje (8. 12.)
+- **Hadr s fyzikou látky** (`scripts/player/cloth_rag.gd`): střed drží dlaň, okraje se ohýbají proti směru
+  tahu (tření o sklo), visí dolů a houpou se i v ruce při chůzi. Utěrka má pruhy a lem, mikrovlákno prošití.
+- **Tíha nasáklého hadru**: z kýblu vytažený hadr nebo houbička jsou plné vody – ruka s nimi jezdí
+  líněji, při zvednutí od skla klesá, z hadru kape a po skle stékají kapky. Po vyždímání [R] je zase lehký.
+- **Ruka a rukáv**: prsty se při přitlačení narovnají a ve vzduchu pokrčí, ruka krátce „dosedne“,
+  zúžený rukáv se záhyby, loket, manžeta rukavice se suchým zipem.
+- **Nástroje ve vlastním stylu**: houbička s póry a drsnou vrstvou, stěrky s gumou, žlabem a pogumovanou
+  rukojetí, elektrický stěrač s průhlednou nádržkou, kartáč s chomáčky štětin a každý přípravek má
+  vlastní lahev (kulatá, hranatá s úchopem, štíhlá dvoubarevná, baculatá s pojistkou).
+- **Kapky na skle**: část nástřiku a voda z mokrého hadru stéká po skle. Snímky: `CLEARVIEW_SET=ruka`
+  (`RUKA_ONLY`, `RUKA_MODE=chuze|myti`).
+
 ### Firma a cíle (Etapa 10)
 - **Odznaky** (`scripts/autoload/company.gd`, autoload `Company`): 32 klidných milníků bez časovek a trestů
   (sto oken, první robot, noční směna, mytí v dešti, celý rok s hadrem, Flíček…), bronz/stříbro/zlato.

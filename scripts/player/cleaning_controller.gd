@@ -32,6 +32,14 @@ var pressing := false
 var press := 0.0
 var moisture := 0.0
 var rag_dirt := 0.0
+## Kolik vody je v hadru / houbičce (0..1) – nasáklý nástroj je těžký, dokud se nevyždímá [R].
+var soak := 0.0
+var _soak := {}
+var _heavy_hint := 0.0
+## Kapky stékající po skle (po nástřiku a z nasáklého hadru): {p: Vector2 na skle, v, life, s}.
+var _drops: Array = []
+var _drop_mm: MultiMeshInstance3D
+const MAX_DROPS := 48
 var speed := 0.0
 ## Natočení lišty stěrky (úhel osy lišty v rovině skla).
 var blade_angle := PI * 0.5
@@ -114,6 +122,31 @@ func _ready() -> void:
 	_spray_fx.mesh = sq
 	add_child(_spray_fx)
 
+	_drop_mm = MultiMeshInstance3D.new()
+	_drop_mm.top_level = true
+	_drop_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 10
+	sm.rings = 5
+	var dm := StandardMaterial3D.new()
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.albedo_color = Color(0.86, 0.94, 1.0, 0.5)
+	dm.roughness = 0.04
+	dm.metallic = 0.35
+	dm.specular = 0.9
+	dm.rim_enabled = true
+	dm.rim = 0.6
+	sm.material = dm
+	mm.mesh = sm
+	mm.instance_count = MAX_DROPS
+	mm.visible_instance_count = 0
+	_drop_mm.multimesh = mm
+	add_child(_drop_mm)
+
 	_splash = CPUParticles3D.new()
 	_splash.top_level = true
 	_splash.emitting = false
@@ -187,6 +220,8 @@ func _spin_tip() -> void:
 
 func end() -> void:
 	active = false
+	_drops.clear()
+	_drop_mm.multimesh.visible_instance_count = 0
 	pressing = false
 	_dust.emitting = false
 	Audio.set_loop("rub", 0.0)
@@ -200,7 +235,11 @@ func _set_tool(t: ToolData) -> void:
 	if tool and tool != t:
 		_moist[tool.id] = moisture
 		_dirty[tool.id] = rag_dirt
+		_soak[tool.id] = soak
+	var same := tool == t
 	tool = t
+	if not same:
+		soak = float(_soak.get(t.id, 0.0))
 	moisture = float(_moist.get(t.id, moisture if t.visual == "rag" else 0.0))
 	rag_dirt = float(_dirty.get(t.id, 0.0))
 	_soil_hint = rag_dirt > SOIL_WARN
@@ -240,7 +279,20 @@ func rinse() -> void:
 	if t:
 		_set_tool(t)
 	moisture = 1.0 if tool and tool.spreads > 0.0 else 0.6
+	# z kýblu vytažený hadr nebo houbička jsou plné vody – těžké, dokud se nevyždímají
+	_soak.clear()
+	soak = 1.0 if tool and absorbs_water() else 0.0
 	Events.tutorial_event.emit("rinse")
+
+
+## Nástroje, které nasáknou vodu (hadry a houbička).
+func absorbs_water() -> bool:
+	return tool != null and (tool.visual == "rag" or tool.visual == "sponge")
+
+
+## 0..1 – jak moc je nasáklý nástroj cítit v ruce.
+func heavy() -> float:
+	return smoothstep(0.35, 0.9, soak) if absorbs_water() else 0.0
 
 
 ## Rada, jak dosáhnout výš – podle toho, co hráč vlastní (s žebříkem už
@@ -293,7 +345,8 @@ func update(delta: float) -> void:
 	_update_reach()
 	rag_target = rag_target.clamp(reach_min, reach_max)
 	var prev := rag
-	rag = rag.lerp(rag_target, 1.0 - exp(-30.0 * delta)).clamp(reach_min, reach_max)
+	# nasáklý hadr je těžký: ruka s ním jezdí líněji
+	rag = rag.lerp(rag_target, 1.0 - exp(-lerpf(30.0, 9.0, heavy()) * delta)).clamp(reach_min, reach_max)
 	var moved := rag - prev
 	var prev_vel := rag_vel
 	if delta > 0.0:
@@ -348,6 +401,14 @@ func update(delta: float) -> void:
 					carry_chem = 0.0
 			elif not blade:
 				moisture = clampf(moisture + absorbed * 0.004 - moved.length() * 0.35, 0.0, 1.0)
+			if absorbs_water():
+				# voda ze skla se vsákne, tahem se pomalu roztírá zpátky
+				soak = clampf(soak + absorbed * 0.003 - moved.length() * 0.045, 0.0, 1.0)
+				if heavy() > 0.75:
+					_heavy_hint += delta
+					if _heavy_hint > 4.0 and _heavy_hint < 100.0:
+						_heavy_hint = 1000.0
+						Events.cleaning_hint.emit("Hadr je nasáklý vodou a těžký – vyždímej ho [R], půjde to lehčeji.")
 		_soil(removed, window.mask.last_absorbed if window.mask else 0.0)
 		_check_weak(delta, blade)
 	else:
@@ -357,6 +418,11 @@ func update(delta: float) -> void:
 	last_removed = removed
 	if Talents.has_effect("auto_wet") and player.anchor != null:
 		_auto_wet(delta)
+	# z nasáklého hadru při přitlačení stéká voda
+	var hv := heavy()
+	if hv > 0.3 and pressing and randf() < hv * delta * 6.0:
+		add_drop(rag + Vector2(randf_range(-0.06, 0.06), -0.07))
+	_update_drops(delta)
 
 	# Zvuk: tření podle rychlosti tahu, vrzání na už čistém skle.
 	var rub := 0.0
@@ -430,6 +496,7 @@ func wring() -> bool:
 	var had := rag_dirt
 	rag_dirt *= 0.3
 	moisture = minf(moisture, 0.35 if tool.spreads > 0.0 else 0.2)
+	soak = minf(soak, 0.15)
 	carry_chem = 0.0
 	if had > SOIL_WARN * 0.8:
 		_soil_hint = false
@@ -545,7 +612,57 @@ func spray() -> void:
 	Audio.play("spray", -4.0, randf_range(0.95, 1.05))
 	var from := camera_xf.origin + camera_xf.basis * Vector3(-0.22, -0.18, -0.2)
 	spawn_spray_fx(from, window.plane_to_world(target), t.color)
+	# část nástřiku steče po skle
+	for k in 5:
+		var a := randf() * TAU
+		add_drop(target + Vector2(cos(a), sin(a)) * randf_range(0.02, 0.1) * GameState.spray_radius_mult(), randf_range(0.0, 0.6))
 	player.hand.flash_bottle(t)
+
+
+## Kapka na skle (souřadnice skla v m); delay = za jak dlouho se rozjede dolů.
+func add_drop(p: Vector2, delay: float = 0.0) -> void:
+	if window == null:
+		return
+	if _drops.size() >= MAX_DROPS:
+		_drops.pop_front()
+	var gs := window.glass_size
+	if p.x < 0.01 or p.y < 0.01 or p.x > gs.x - 0.01 or p.y > gs.y - 0.01:
+		return
+	_drops.append({"p": p, "v": 0.0, "life": randf_range(1.8, 3.2), "s": randf_range(0.7, 1.35), "wait": delay, "ph": randf() * TAU})
+
+
+func _update_drops(delta: float) -> void:
+	if window == null:
+		return
+	var mm := _drop_mm.multimesh
+	var basis := window.global_basis.orthonormalized()
+	var i := 0
+	while i < _drops.size():
+		var d: Dictionary = _drops[i]
+		d["life"] = float(d["life"]) - delta
+		if float(d["wait"]) > 0.0:
+			d["wait"] = float(d["wait"]) - delta
+		else:
+			# větší kapka teče rychleji, cestou se trochu vlní do stran
+			var vmax := 0.06 * float(d["s"])
+			d["v"] = minf(float(d["v"]) + 0.2 * delta, vmax)
+			var p: Vector2 = d["p"]
+			d["ph"] = float(d["ph"]) + delta * 3.0
+			p += Vector2(sin(float(d["ph"])) * 0.004, -float(d["v"])) * delta
+			d["p"] = p
+		var pp: Vector2 = d["p"]
+		if float(d["life"]) <= 0.0 or pp.y < 0.005:
+			_drops.remove_at(i)
+			continue
+		i += 1
+	var n := mini(_drops.size(), MAX_DROPS)
+	mm.visible_instance_count = n
+	for k in n:
+		var d2: Dictionary = _drops[k]
+		var s := 0.009 * float(d2["s"]) * clampf(float(d2["life"]) * 2.0, 0.2, 1.0)
+		var stretch := 1.0 + float(d2["v"]) * 12.0
+		var xf := Transform3D(basis * Basis.from_scale(Vector3(s, s * stretch, s * 0.4)), window.plane_to_world(d2["p"], 0.0025))
+		mm.set_instance_transform(k, xf)
 
 
 func spawn_spray_fx(from: Vector3, to: Vector3, tint: Color = Color(0.85, 0.95, 1.0)) -> void:

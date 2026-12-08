@@ -259,6 +259,7 @@ func _run() -> void:
 	await _vanocni_dum(player)
 	await _reaccept(player)
 	await _etapa10(player)
+	await _pekne_myti(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -1579,6 +1580,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "vd":
 		await _shots_vd(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "ruka":
+		await _shots_ruka(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "e10":
 		await _shots_e10(player)
@@ -5598,3 +5602,113 @@ func _etapa10(player: Player) -> void:
 	Events.inventory_changed.emit()
 	await _frames(3)
 	_check(not base.garden_built() and not base.office_built(), "bez koupě zahrada ani kancelář nejsou")
+
+
+## Snímky ruky a nástrojů – v ruce při chůzi a při mytí (CLEARVIEW_SET=ruka, RUKA_ONLY=id|id, RUKA_MODE=chuze|myti).
+func _shots_ruka(player: Player) -> void:
+	var only := OS.get_environment("RUKA_ONLY")
+	var mode := OS.get_environment("RUKA_MODE")
+	GameState.level = 18
+	GameState.reputation = GameState.REP_STEPS[4] + 10
+	GameState.day = 2
+	GameState.clock = 10.5
+	var tools := ["rag_old", "rag_micro", "sponge", "squeegee_25", "squeegee_35", "washer_electric", "brush_electric", "finger", "tele_squeegee", "fold_mop", "detergent_basic", "degreaser", "detergent_pro", "chem_special"]
+	for id in tools:
+		GameState.add_item(id)
+	await _frames(5)
+	ContractManager.accept("novak_bungalow")
+	var w := WindowRegistry.find_window("novak_w1_obyvak")
+	for id in tools:
+		if only != "" and not (only.split("|") as Array).has(id):
+			continue
+		var t := GameState.get_tool(id)
+		if mode != "myti":
+			_look(player, Vector3(-28.0, 0.02, -2.0), Vector3(-10.0, 0.6, -2.0))
+			player.hold(id)
+			await _frames(20)
+			await _shot("r_ruka_" + id)
+		if mode == "chuze" or t.kind == "spray":
+			continue
+		w.reset_state()
+		GameState.set_active(id)
+		player.hold(id)
+		if id.begins_with("rag") or id == "sponge":
+			player.cleaning.rinse()
+		_stand_before(player, w, 0.93, 1.3)
+		await _frames(10)
+		player.begin_cleaning(w, w.plane_to_world(Vector2(0.45, 0.6)))
+		await _frames(25)
+		player.cleaning.spray()
+		await _frames(5)
+		player.cleaning.debug_press = true
+		for i in 50:
+			player.cleaning.on_mouse_motion(Vector2(4.0 * sin(i * 0.25), 2.5 * cos(i * 0.25)) if id.begins_with("rag") or id == "sponge" else Vector2(0, 3) if id.begins_with("squeegee") or id == "washer_electric" or id == "tele_squeegee" else Vector2(3, 0))
+			await _frames(1)
+		await _shot("r_myti_" + id)
+		player.cleaning.debug_press = false
+		player.end_cleaning()
+
+
+## Pěkné mytí: hadr s fyzikou látky, tíha nasáklého hadru, kapky na skle.
+func _pekne_myti(player: Player) -> void:
+	print("--- Pěkné mytí: hadr, tíha, kapky ---")
+	GameState.add_item("rag_old")
+	GameState.set_active("rag_old")
+	player.hold("rag_old")
+	ContractManager.accept("novak_bungalow")
+	var w := WindowRegistry.find_window("novak_w1_obyvak")
+	w.reset_state()
+	_stand_before(player, w, 0.93, 1.3)
+	await _frames(5)
+	player.cleaning.rinse()
+	player.begin_cleaning(w, w.plane_to_world(Vector2(0.5, 0.7)))
+	await _frames(3)
+	_check(player.cleaning.active, "pracovní režim s hadrem")
+	var cc := player.cleaning
+	_check(cc.heavy() > 0.9, "z kýblu vytažený hadr je těžký (%.2f)" % cc.heavy())
+	var cloth := player.hand.cloth
+	_check(cloth != null and cloth.visible, "u skla je hadr s fyzikou látky")
+	await _frames(40)
+	var low_wet := cloth.lowest_point().y
+	_check(cloth._drip.emitting, "z nasáklého hadru kape")
+	cc.wring()
+	_check(cc.heavy() < 0.05, "po vyždímání je hadr lehký (%.2f)" % cc.heavy())
+	await _frames(60)
+	var low_dry := cloth.lowest_point().y
+	_check(low_wet < low_dry - 0.003, "mokrý hadr visí níž než vyždímaný (%.3f vs %.3f m)" % [low_wet, low_dry])
+	# tah doprava: okraje přitlačeného hadru zůstávají pozadu (vlevo od dlaně)
+	cc.debug_press = true
+	await _frames(10)
+	var c0 := cloth._p[0]
+	for i in 12:
+		cc.on_mouse_motion(Vector2(6, 0))
+		await _frames(1)
+	var right := w.global_basis.x.normalized()
+	var center := w.plane_to_world(cc.rag)
+	var lag := 0.0
+	for p in cloth._p:
+		lag += (p - center).dot(right)
+	lag /= float(cloth._p.size())
+	_check(lag < -0.002, "při tahu se hadr ohýbá proti směru tahu (%.3f m)" % lag)
+	cc.debug_press = false
+	await _frames(5)
+	var n0 := cc._drops.size()
+	cc.spray()
+	_check(cc._drops.size() > n0, "po nástřiku stékají po skle kapky (%d)" % cc._drops.size())
+	await _frames(30)
+	var moved := false
+	for d in cc._drops:
+		if float(d["v"]) > 0.0:
+			moved = true
+	_check(moved, "kapky se rozjedou dolů po skle")
+	player.end_cleaning()
+	_check(cc._drops.is_empty(), "po odchodu od okna kapky zmizí")
+	# lahve: každý přípravek má vlastní tvar
+	var a := ToolVisuals.spray_bottle(Color.RED, "detergent_basic")
+	var b := ToolVisuals.spray_bottle(Color.RED, "degreaser")
+	var ma: Mesh = (a.get_child(0) as MeshInstance3D).mesh
+	var mb: Mesh = (b.get_child(0) as MeshInstance3D).mesh
+	_check(not ma.get_aabb().is_equal_approx(mb.get_aabb()), "saponát a odmašťovač mají jinou lahev")
+	a.free()
+	b.free()
+	ContractManager.pause_active()
