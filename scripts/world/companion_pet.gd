@@ -130,6 +130,7 @@ func pet(_p = null) -> void:
 	_hearts.restart()
 	_hearts.emitting = true
 	pets_today += 1
+	Company.on_pet()
 	Audio.play("click", -10.0, 1.6)
 	if pets_today == 1 or pets_today % 5 == 0:
 		Events.toast("%s nadšeně vrtí ocasem." % NAME, "success")

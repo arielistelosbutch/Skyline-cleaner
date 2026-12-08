@@ -54,6 +54,12 @@ func _ready() -> void:
 		["+1 úroveň", func() -> void: GameState.add_xp(GameState.xp_to_next() - GameState.xp)],
 		["+1 hvězda pověsti", func() -> void: _star()],
 	])
+	_row(v, "Firma", [
+		["+1 den", func() -> void: GameState.day += 1],
+		["Odemknout stálé klienty", func() -> void:
+			Company.regulars_unlocked = true
+			Events.toast("Stálí klienti odemčeni (tablet → Firma a dodávka).", "info")],
+	])
 	_row(v, "Okno", [
 		["Dočistit okno před sebou", func() -> void: _finish_window()],
 		["Ptáček na okno", func() -> void: _bird()],

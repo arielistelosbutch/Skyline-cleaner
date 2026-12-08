@@ -3,7 +3,7 @@ extends Node
 ## Při změně formátu zvyš SAVE_VERSION a doplň krok do _migrate().
 
 const SAVE_PATH := "user://savegame.json"
-const SAVE_VERSION := 9
+const SAVE_VERSION := 10
 ## Zrušené talenty: id -> cena za úroveň (při načtení starého uložení se body vrátí).
 const REMOVED_TALENTS := {"nabijeni_na_cestach": 1}
 
@@ -23,6 +23,7 @@ func save_game(silent: bool = false) -> bool:
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"state": GameState.to_dict(),
 		"contracts": ContractManager.to_dict(),
+		"company": Company.to_dict(),
 		"windows": WindowRegistry.save_all(),
 		"player": player.save_state() if player and player.has_method("save_state") else {},
 		"persist": {},
@@ -195,6 +196,10 @@ func _migrate(data: Dictionary) -> Dictionary:
 				var st9: Dictionary = data.get("state", {})
 				st9["tutorial_step"] = -1
 				data["state"] = st9
+			9:
+				# Etapa 10: Firma a cíle – chybějící "company" dopočítá Company.from_dict
+				# (pověst po oblastech z historie, odznaky za dosavadní postup).
+				pass
 		v += 1
 	data["version"] = SAVE_VERSION
 	return data
@@ -207,6 +212,8 @@ func apply(data: Dictionary) -> bool:
 	GameState.from_dict(data.get("state", {}))
 	WindowRegistry.load_all(data.get("windows", {}))
 	ContractManager.from_dict(data.get("contracts", {}))
+	# Etapa 10: odznaky, album, pověst po oblastech, stálí klienti (starší uložení = dopočítá se)
+	Company.from_dict(data.get("company", {}))
 	var persist: Dictionary = data.get("persist", {})
 	for n in get_tree().get_nodes_in_group("persist"):
 		if "persist_id" in n and persist.has(n.persist_id):

@@ -143,7 +143,8 @@ func save_photo() -> void:
 	var path := "user://fotky/" + fname
 	if img.save_png(path) == OK:
 		Audio.play("cloth", -8.0, 1.6)
-		_flash_note("Snímek uložen: " + ProjectSettings.globalize_path(path))
+		Company.add_photo(img, WorldMap.area_at(Vector2(player.global_position.x, player.global_position.z)))
+		_flash_note("Snímek uložen do alba firmy (tablet → Album a odznaky) i do " + ProjectSettings.globalize_path(path))
 	else:
 		_flash_note("Snímek se nepodařilo uložit.")
 

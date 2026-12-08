@@ -188,7 +188,7 @@ func _process(delta: float) -> void:
 		parts.append(Atmosphere.clock_text(GameState.clock))
 	if Settings.seasons:
 		parts.append(Atmosphere.SEASON_NAMES[int(fposmod((GameState.day + GameState.clock / 24.0) / Atmosphere.SEASON_DAYS, 4.0)) % 4])
-	_clock.text = "Den %d  ·  %s" % [GameState.day + 1, "  ·  ".join(parts)] if not parts.is_empty() else ""
+	_clock.text = "Den %d (%s)  ·  %s" % [GameState.day + 1, Company.WEEKDAYS_SHORT[Company.weekday()], "  ·  ".join(parts)] if not parts.is_empty() else ""
 
 	if _hint_time > 0.0:
 		_hint_time -= delta

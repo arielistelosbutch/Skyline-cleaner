@@ -434,6 +434,12 @@ func _garage_base() -> void:
 	# firemní základna: dílna, hala a dodávka se postaví po koupi (místo pro ně je volné)
 	_exclude_rect(CompanyBase.HALL_POS.x - 5.0, CompanyBase.HALL_POS.z - 4.5, CompanyBase.HALL_POS.x + 5.0, CompanyBase.HALL_POS.z + 4.5)
 	_exclude_rect(CompanyBase.VAN_POS.x - 1.8, CompanyBase.VAN_POS.z - 3.2, CompanyBase.VAN_POS.x + 1.8, CompanyBase.VAN_POS.z + 3.2)
+	# Etapa 10: místo pro kancelář (vedle garáže, s cestičkou ke chodníku) a zahradu za garáží
+	_exclude_rect(CompanyBase.OFFICE_POS.x - 4.5, CompanyBase.OFFICE_POS.z - 4.0, CompanyBase.OFFICE_POS.x + 4.5, CompanyBase.OFFICE_POS.z + 4.0)
+	_exclude_rect(CompanyBase.OFFICE_POS.x - 3.3, CompanyBase.OFFICE_POS.z, CompanyBase.OFFICE_POS.x - 1.3, -5.5)
+	var gr := CompanyBase.GARDEN_RECT.grow(1.0)
+	_exclude_rect(gr.position.x, gr.position.y, gr.end.x, gr.end.y)
+	_exclude_rect(-31.2, gr.end.y, -29.6, -11.0)
 	base = CompanyBase.create(self, g)
 	# nabíjecí stojan na roboty (Etapa 5) na levé stěně garáže
 	RobotCharger.build(g, Vector3(-2.76, 0, -1.9), PI * 0.5, "zakladna")

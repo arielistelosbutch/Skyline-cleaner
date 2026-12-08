@@ -12,6 +12,8 @@ var _current := "zakazky"
 var _shop_cat := "Nástroje"
 ## Zakázky: false = jen oblast, ve které hráč je (+ rozpracované), true = všechny oblasti.
 var _all_areas := false
+## Album a odznaky: "odznaky" nebo "album".
+var _album_tab := "odznaky"
 
 const SECTIONS := [
 	["zakazky", "Zakázky", true],
@@ -20,6 +22,7 @@ const SECTIONS := [
 	["talenty", "Talenty", true],
 	["profil", "Profil a statistiky", true],
 	["historie", "Historie prací", true],
+	["album", "Album a odznaky", true],
 	["firma", "Firma a dodávka", true],
 	["roboti", "Roboti", true],
 	["drony", "Drony", true],
@@ -173,6 +176,8 @@ func _show_content(section: String) -> void:
 			_drones()
 		"firma":
 			_company()
+		"album":
+			_album()
 		_:
 			_coming_soon(section)
 
@@ -214,6 +219,14 @@ func _contracts() -> void:
 	_content.add_child(UITheme.label(rep_txt, 17, UITheme.ACCENT_DARK, true))
 	_content.add_child(UITheme.label("Vyšší pověst = víc poptávek, náročnější a lépe placená práce a lepší vybavení v obchodě.", 15, UITheme.TEXT_SOFT))
 	var here := current_area()
+	var ap := Company.area_progress(here)
+	var area_txt := "Pověst v oblasti %s: %s" % [Company.AREA_NAMES.get(here, here), Company.area_title(here)]
+	var lv := Company.area_level(here)
+	if lv > 0:
+		area_txt += " (zakázky tu platí o %d %% víc)" % int(round((Company.AREA_PAY[lv] - 1.0) * 100.0))
+	if ap.y > 0:
+		area_txt += "   ·   %d / %d bodů do stupně %s" % [ap.x, ap.y, Company.AREA_TITLES[lv + 1]]
+	_content.add_child(UITheme.label(area_txt, 16, UITheme.ACCENT_DARK))
 	var filt := HBoxContainer.new()
 	filt.add_theme_constant_override("separation", 10)
 	_content.add_child(filt)
@@ -272,6 +285,9 @@ func _contracts() -> void:
 		if locked:
 			badge_text = "Od úrovně %d" % c.required_level
 			badge_col = Color(0.6, 0.63, 0.65)
+		elif Company.due.has(id) and st != "completed":
+			badge_text = "Stálý klient · %s" % Company.weekday_name(int(Company.regulars.get(id, 0)))
+			badge_col = Color(0.55, 0.35, 0.7)
 		elif repeat and st == "available":
 			badge_text = "Pravidelný úklid"
 		var badge := PanelContainer.new()
@@ -293,6 +309,10 @@ func _contracts() -> void:
 		var money_txt := UITheme.money(ContractManager.reward_money(id))
 		if ContractManager.is_repeat(id) or st == "completed":
 			money_txt += "  (pravidelný úklid: %d %% původní odměny)" % int(c.repeat_factor * 100.0)
+		if Company.due.has(id):
+			money_txt += "  ·  smlouva stálého klienta +%d %%" % int(round((Company.REGULAR_BONUS - 1.0) * 100.0))
+		elif Company.regulars.has(id):
+			money_txt += "  ·  stálý klient: úklid každé %s" % Company.weekday_name(int(Company.regulars[id]))
 		_row(v, "Odměna", money_txt)
 		_row(v, "Zkušenosti", "%d XP (+%d XP za každé okno)" % [ContractManager.reward_xp(id), ContractManager.WINDOW_XP])
 		var bonus := c.bonus_goal
@@ -549,7 +569,194 @@ func _company() -> void:
 	var nl := UITheme.label(nxt, 15, UITheme.TEXT_SOFT)
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	z.add_child(nl)
+	var extras: Array[String] = []
+	for it: Array in [["base_garden", "zahrada za garáží"], ["base_office", "kancelář vedle garáže (+1 poptávka, +2 stálí klienti)"], ["base_trophies", "vitrína trofejí v kanceláři"]]:
+		extras.append(("✓ " if GameState.has_item(it[0]) else "○ ") + it[1] + ("" if GameState.has_item(it[0]) else " (%s)" % UITheme.money(Shop.price(it[0]))))
+	_row(z, "Zázemí", "\n".join(extras))
+	_area_rep_card()
+	_regulars_card()
 	_cosmetics_card()
+
+
+## Pověst po oblastech: každá oblast si firmu pamatuje zvlášť.
+func _area_rep_card() -> void:
+	var c := _card()
+	c.add_child(UITheme.label("Pověst po oblastech", 22, UITheme.TEXT, true))
+	var info := UITheme.label("Každá hotová zakázka přidá body v oblasti, kde byla. Známá firma bere o 3 % víc, oblíbená o 6 %, Firma č. 1 o 10 %.", 15, UITheme.TEXT_SOFT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_child(info)
+	for a in Company.AREA_ORDER:
+		if not GameState.unlocked_areas.has(a):
+			continue
+		var p := Company.area_progress(a)
+		var txt := Company.area_title(a)
+		txt += "  ·  %d bodů" % int(Company.area_rep.get(a, 0))
+		if p.y > 0:
+			txt += "  (do dalšího stupně %d / %d)" % [p.x, p.y]
+		_row(c, Company.AREA_NAMES.get(a, a), txt)
+
+
+## Stálí klienti (po dokončení finále v Horizontu): smlouva na úklid jednou týdně.
+func _regulars_card() -> void:
+	var c := _card()
+	c.add_child(UITheme.label("Stálí klienti", 22, UITheme.TEXT, true))
+	if not Company.regulars_unlocked:
+		var l := UITheme.label("Až dokončíš finále na věži Horizont, začnou se ozývat stálí klienti: s firmami, pro které už pracuješ, uzavřeš smlouvu na pravidelný úklid jednou týdně – v daný den se jim okna zašpiní a zakázka čeká v tabletu s příplatkem %d %%." % int(round((Company.REGULAR_BONUS - 1.0) * 100.0)), 15, UITheme.TEXT_SOFT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		c.add_child(l)
+		return
+	var info := UITheme.label("Dnes je %s (den %d). Smluv: %d / %d%s. Úklid se nikdy nepromešká – když nestihneš, počká na tebe." % [Company.weekday_name(Company.weekday()), GameState.day + 1, Company.regulars.size(), Company.regular_slots(), "" if GameState.has_item("base_office") else ", kancelář přidá další dvě místa"], 15, UITheme.TEXT_SOFT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_child(info)
+	for id in Company.regular_candidates():
+		var cd := ContractManager.get_contract(id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		c.add_child(row)
+		var name_l := UITheme.label(cd.title, 16, UITheme.TEXT)
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(name_l)
+		var cid: String = id
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(260, 38)
+		if Company.regulars.has(id):
+			var st := "čeká na úklid" if Company.due.has(id) else "hotovo, příště"
+			row.add_child(UITheme.label("každé %s · %s" % [Company.weekday_name(int(Company.regulars[id])), st], 15, Color(0.55, 0.35, 0.7)))
+			b.text = "Ukončit smlouvu"
+			b.pressed.connect(func() -> void:
+				Company.cancel_regular(cid)
+				_show.call_deferred("firma"))
+		else:
+			b.text = "Uzavřít smlouvu (1× týdně)"
+			b.disabled = Company.regulars.size() >= Company.regular_slots()
+			b.pressed.connect(func() -> void:
+				var err := Company.sign_regular(cid)
+				if err != "":
+					Events.toast(err, "warn")
+				_show.call_deferred("firma"))
+		row.add_child(b)
+
+
+## Album firmy (pamětní listy s fotkami budov a fotky z fotorežimu) a odznaky.
+func _album() -> void:
+	_title("Album a odznaky")
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	_content.add_child(tabs)
+	for opt: Array in [["odznaky", "Odznaky (%d / %d)" % [Company.badges.size(), Company.BADGES.size()]], ["album", "Album firmy (%d)" % Company.album.size()]]:
+		var tb := Button.new()
+		tb.text = opt[1]
+		tb.toggle_mode = true
+		tb.button_pressed = _album_tab == opt[0]
+		tb.custom_minimum_size = Vector2(240, 40)
+		var val: String = opt[0]
+		tb.pressed.connect(func() -> void:
+			_album_tab = val
+			_show("album"))
+		tabs.add_child(tb)
+	if _album_tab == "odznaky":
+		_badges_grid()
+	else:
+		_album_pages()
+
+
+func _badges_grid() -> void:
+	var info := UITheme.label("Klidné milníky firmy – žádný spěch, přijdou samy. S vitrínou trofejí v kanceláři je uvidíš i na základně.", 15, UITheme.TEXT_SOFT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content.add_child(info)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 12)
+	_content.add_child(flow)
+	var tier_cols := [Color(0.78, 0.5, 0.26), Color(0.62, 0.66, 0.72), Color(0.92, 0.72, 0.18)]
+	for bd in Company.BADGES:
+		var id: String = bd["id"]
+		var got := Company.has_badge(id)
+		var p := PanelContainer.new()
+		p.custom_minimum_size = Vector2(350, 118)
+		p.add_theme_stylebox_override("panel", UITheme.box(Color.WHITE if got else Color(0.94, 0.95, 0.95), 12, 14, 12, Color(0.85, 0.88, 0.88), 1))
+		flow.add_child(p)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		p.add_child(h)
+		var medal := PanelContainer.new()
+		medal.custom_minimum_size = Vector2(58, 58)
+		medal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var mc: Color = tier_cols[int(bd["tier"]) - 1] if got else Color(0.8, 0.82, 0.83)
+		medal.add_theme_stylebox_override("panel", UITheme.box(mc, 29, 0, 0, mc.darkened(0.25), 3))
+		var ml := UITheme.label("★" if got else "?", 26, Color.WHITE, true)
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		medal.add_child(ml)
+		h.add_child(medal)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 2)
+		h.add_child(v)
+		v.add_child(UITheme.label(str(bd["name"]), 18, UITheme.TEXT if got else UITheme.TEXT_SOFT, true))
+		var dl := UITheme.label(str(bd["desc"]), 14, UITheme.TEXT_SOFT)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(dl)
+		if got:
+			v.add_child(UITheme.label("Získáno %d. den" % int(Company.badges[id].get("day", 1)), 14, UITheme.SUCCESS))
+		else:
+			var goal := int(bd["goal"])
+			if goal > 1:
+				v.add_child(UITheme.label("%d / %d" % [mini(Company.value(str(bd["stat"])), goal), goal], 14, UITheme.TEXT_SOFT))
+
+
+func _album_pages() -> void:
+	if Company.album.is_empty():
+		var l := UITheme.label("Album je zatím prázdné. Za každou poprvé dokončenou zakázku sem přibude pamětní list s fotkou budovy, a když ve fotorežimu [P] uložíš snímek [Enter], přidá se sem taky.", 16, UITheme.TEXT_SOFT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_content.add_child(l)
+		return
+	var shown := 0
+	for i in range(Company.album.size() - 1, -1, -1):
+		shown += 1
+		if shown > 40:
+			_content.add_child(UITheme.label("…a %d starších stránek." % (Company.album.size() - 40), 15, UITheme.TEXT_SOFT))
+			break
+		var e: Dictionary = Company.album[i]
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UITheme.box(Color(1.0, 0.99, 0.96), 10, 16, 14, Color(0.86, 0.82, 0.74), 1))
+		_content.add_child(p)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 18)
+		p.add_child(h)
+		var tex := Company.load_photo(str(e.get("photo", "")))
+		if tex:
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.custom_minimum_size = Vector2(352, 198)
+			h.add_child(tr)
+		else:
+			var ph := PanelContainer.new()
+			ph.custom_minimum_size = Vector2(352, 198)
+			ph.add_theme_stylebox_override("panel", UITheme.box(Color(0.88, 0.9, 0.9), 6, 0, 0))
+			var pl := UITheme.label("bez fotky", 16, UITheme.TEXT_SOFT)
+			pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			ph.add_child(pl)
+			h.add_child(ph)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		var tl := UITheme.label(str(e.get("title", "")), 20, UITheme.TEXT, true)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(tl)
+		v.add_child(UITheme.label(str(e.get("location", "")), 16, UITheme.TEXT_SOFT))
+		var when := "Den %d" % int(e.get("day", 1))
+		if str(e.get("season", "")) != "":
+			when += "  ·  %s" % str(e["season"]).to_lower()
+		when += "  ·  %s" % Atmosphere.clock_text(float(e.get("clock", 12.0)))
+		v.add_child(UITheme.label(when, 15, UITheme.TEXT_SOFT))
+		if e.get("kind") == "zakazka":
+			v.add_child(UITheme.label("%d oken  ·  %s" % [int(e.get("windows", 0)), UITheme.money(int(e.get("money", 0)))], 15, UITheme.ACCENT_DARK))
+			v.add_child(UITheme.label("Pamětní list: zakázka poprvé hotová.", 14, UITheme.TEXT_SOFT))
 
 
 ## Vzhled firmy: lak dodávky, polep a pracovní oblečení. Koupená volba zůstává,

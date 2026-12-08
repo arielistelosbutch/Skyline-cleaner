@@ -241,6 +241,21 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 - **Režim Perfekcionista** (Nastavení): okno je hotové až na 99,5 % a samo se nedočistí, zakázky ale platí o 15 % víc.
   Roboti a drony dočišťují jako dřív.
 
+### Firma a cíle (Etapa 10)
+- **Odznaky** (`scripts/autoload/company.gd`, autoload `Company`): 32 klidných milníků bez časovek a trestů
+  (sto oken, první robot, noční směna, mytí v dešti, celý rok s hadrem, Flíček…), bronz/stříbro/zlato.
+  Tablet → **Album a odznaky** ukazuje získané i postup k dalším.
+- **Firemní album**: za každou poprvé dokončenou zakázku pamětní list s fotkou budovy (kamera v SubViewportu
+  se sama postaví před okna zakázky) a sem přibývají i snímky z fotorežimu [P] → [Enter]. Fotky jsou v `user://album`.
+- **Zázemí základny** (obchod → Firma): **zahrada** za garáží (záhony, jabloň, krmítko, kompost, lavička
+  s výhledem k rybníku – [E] pauza, v noci počkáš do rána), **kancelář** za autobusovou zastávkou
+  (počítač [E] = tablet, +1 poptávka, +2 stálí klienti) a **vitrína trofejí** v kanceláři (trofej za každý odznak).
+- **Pověst po oblastech**: každá oblast si firmu pamatuje zvlášť (Nová → Známá → Oblíbená → Firma č. 1),
+  zakázky tam pak platí o 3 / 6 / 10 % víc. Starší uložení si body dopočítá z historie prací.
+- **Stálí klienti** (po dokončení finále v Horizontu): v tabletu (Firma a dodávka) uzavřeš s klientem smlouvu
+  na úklid jednou týdně (+25 %). V jeho den se okna samy zašpiní a zakázka čeká; nic se nepromešká.
+  V HUD je u dne i den v týdnu. Ladicí panel [F3] umí +1 den a odemknout stálé klienty. Uložení v10.
+
 ### Vánoční vila v Cesmínové ulici (8. 12.)
 - **Nové místo** (`scripts/world/xmas_street.gd`, `AREA_ID cesminova`, od úrovně 5): vánoční autobus
   z návsi (zelený jízdní řád) nebo dodávka z tabletu. Velká cihlová vila v koloniálním stylu s křídly,
