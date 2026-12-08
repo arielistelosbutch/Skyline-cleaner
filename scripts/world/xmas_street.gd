@@ -94,6 +94,7 @@ func _ready() -> void:
 	_villa()
 	_interiors()
 	_garden()
+	_backyard()
 	_neighbours()
 	_trees()
 	_hills()
@@ -238,7 +239,9 @@ func _villa() -> void:
 		ops.append({"side": "front", "u": u, "width": 1.1, "height": 2.15, "sill": 0.35, "id": "vd_w%d" % k, "shutters": true, "shutter_color": SHUTTER})
 		k += 1
 	ops.append({"side": "front", "type": "door", "u": 0.0, "width": 1.3, "height": 2.55, "sill": 0.0, "color": Color(0.07, 0.07, 0.08)})
-	for u: float in [-5.0, -1.5, 1.5, 5.0]:
+	# zadní dveře z kuchyně na terasu (zelené, s okénkem nahoře)
+	ops.append({"side": "back", "type": "door", "u": 0.0, "width": 1.0, "height": 2.2, "sill": 0.0, "color": Color(0.12, 0.3, 0.2)})
+	for u: float in [-5.0, -1.6, 1.6, 5.0]:
 		ops.append({"side": "back", "u": u, "width": 1.0, "height": 1.5, "sill": 0.9, "cross": true})
 		ops.append({"side": "back", "u": u, "width": 1.0, "height": 1.4, "sill": up, "cross": true})
 	house_root = HouseBuilder.build(self, {
@@ -829,7 +832,8 @@ func _garden() -> void:
 	var prev := Vector3(0, 0, fz + 3.3)
 	for k in range(1, 15):
 		var t := k / 14.0
-		var p := Vector3(sin(t * PI) * 3.5 - t * 6.0, 0, lerpf(fz + 3.3, -6.4, t))
+		# rovně od schodů, plynulý oblouk doleva a kolmo na chodník (ne podél cedule)
+		var p := Vector3(-3.0 * smoothstep(0.15, 0.75, t), 0, lerpf(fz + 3.3, -6.3, t))
 		var d := p - prev
 		_b.add_box(Vector3(1.6, 0.04, d.length() + 0.25), (p + prev) * 0.5 + Vector3(0, 0.02, 0), Color(0.62, 0.64, 0.68), Basis(Vector3.UP, atan2(d.x, d.z)), 0.0)
 		prev = p
@@ -847,12 +851,113 @@ func _garden() -> void:
 	_hip_roof(gc, 6.0, 6.5, 3.0, 1.6, 0.3)
 	_col_box(Vector3(6.0, 3.0, 6.5), Transform3D(Basis.IDENTITY, gc + Vector3(0, 1.5, 0)))
 	# lampa u chodníku a poštovní schránka
-	Props.mailbox(_b, Vector3(-3.0, 0, -6.6), 0.0, Color(0.1, 0.1, 0.12))
+	Props.mailbox(_b, Vector3(-5.2, 0, -6.8), 0.0, Color(0.1, 0.1, 0.12))
 	var lamps := []
 	Props.lamp_post(_b, Vector3(2.2, 0, fz + 6.0), 0.0, lamps)
 	Props.lamp_lights(self, lamps)
 	# číslo domu na cedulce u schránky
-	Props.sign_post(self, Vector3(-4.0, 0, -6.8), 0.0, "Cesmínová 24", false, Color(0.15, 0.15, 0.17), Color(0.95, 0.85, 0.5), 1.2, 30)
+	Props.sign_post(self, Vector3(-6.6, 0, -7.0), 0.0, "Cesmínová 24", false, Color(0.15, 0.15, 0.17), Color(0.95, 0.85, 0.5), 1.2, 30)
+
+
+## Zahrada za domem: dřevěná terasa se zábradlím a světýlky, schody, stříška nad
+## zadními dveřmi, plot kolem zahrady, houpačka, kůlna a sněhulák.
+func _backyard() -> void:
+	var bz := HOUSE.z - MAIN_D * 0.5
+	var wood := Color(0.6, 0.42, 0.27)
+	var white := Color(0.97, 0.97, 0.94)
+	var top := FH
+	var d0 := bz
+	var d1 := bz - 3.6
+	# terasa (prkna + nosné sloupky)
+	_b.add_box(Vector3(8.0, 0.12, 3.6), HOUSE + Vector3(0, top - 0.06, -MAIN_D * 0.5 - 1.8), wood)
+	_col_box(Vector3(8.0, top, 3.6), Transform3D(Basis.IDENTITY, Vector3(HOUSE.x, top * 0.5, (d0 + d1) * 0.5)))
+	for k in 16:
+		_b.add_box(Vector3(8.0, 0.01, 0.012), Vector3(HOUSE.x, top + 0.002, d0 - 0.2 - k * 0.215), wood.darkened(0.2), Basis.IDENTITY, 0.0)
+	for x: float in [-3.9, -1.3, 1.3, 3.9]:
+		_b.add_box(Vector3(0.14, top, 0.14), Vector3(x, top * 0.5, d1 + 0.07), wood.darkened(0.1))
+	# zábradlí s bílými sloupky (vynechaný průchod ke schodům uprostřed)
+	var rails: Array = [[Vector3(-4.0, 0, d1), Vector3(-0.8, 0, d1)], [Vector3(0.8, 0, d1), Vector3(4.0, 0, d1)],
+		[Vector3(-4.0, 0, d0), Vector3(-4.0, 0, d1)], [Vector3(4.0, 0, d0), Vector3(4.0, 0, d1)]]
+	for rl: Array in rails:
+		var a: Vector3 = rl[0]
+		var c: Vector3 = rl[1]
+		var len := a.distance_to(c)
+		var mid := (a + c) * 0.5
+		var along_x := absf(c.x - a.x) > 0.1
+		var sz := Vector3(len, 0.07, 0.09) if along_x else Vector3(0.09, 0.07, len)
+		_b.add_box(sz, mid + Vector3(0, top + 0.95, 0), white)
+		_col_box(Vector3(sz.x, 1.0, sz.z), Transform3D(Basis.IDENTITY, mid + Vector3(0, top + 0.5, 0)))
+		var n := int(len / 0.14)
+		for i in n + 1:
+			var p := a.lerp(c, float(i) / n)
+			_b.add_box(Vector3(0.04, 0.92, 0.04), p + Vector3(0, top + 0.46, 0), white, Basis.IDENTITY, 0.0)
+		# vánoční světýlka podél madla
+		for i in int(len / 0.35):
+			var p := a.lerp(c, (i + 0.5) / int(len / 0.35))
+			var col: Color = [Color(1.0, 0.3, 0.25), Color(1.0, 0.85, 0.3), Color(0.3, 0.8, 0.4), Color(0.35, 0.55, 1.0)][i % 4]
+			_bulbs.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.06), p + Vector3(0, top + 0.9, 0)), col, 0.0)
+	# schody do zahrady
+	for k in 3:
+		var h := top - (k + 1) * top / 3.0
+		_b.add_box(Vector3(1.6, top / 3.0, 0.32), Vector3(HOUSE.x, h + top / 6.0, d1 - 0.16 - k * 0.32), wood)
+		_col_box(Vector3(1.6, h + top / 3.0, 0.32), Transform3D(Basis.IDENTITY, Vector3(HOUSE.x, (h + top / 3.0) * 0.5, d1 - 0.16 - k * 0.32)))
+	# stříška nad zadními dveřmi a lucerna
+	_b.add_box(Vector3(1.8, 0.1, 1.0), Vector3(HOUSE.x, top + 2.75, d0 - 0.5), white)
+	for x: float in [-0.75, 0.75]:
+		_b.add_box(Vector3(0.05, 0.4, 0.6), Vector3(x, top + 2.5, d0 - 0.3), white, Basis(Vector3.RIGHT, 0.6), 0.0)
+	_bulbs.add_box(Vector3(0.16, 0.24, 0.16), Vector3(0.85, top + 2.05, d0 - 0.12), Color(1.0, 0.85, 0.55), Basis.IDENTITY, 0.0)
+	_wreath(Vector3(HOUSE.x, top + 1.75, d0 - 0.1), 0.2)
+	# zahradní stůl se židlemi a gril
+	var tc := Vector3(-2.3, top, d0 - 1.9)
+	_b.add("cyl16", Transform3D(Basis.from_scale(Vector3(1.0, 0.05, 1.0)), tc + Vector3(0, 0.74, 0)), white, 0.0)
+	_b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.08, 0.72, 0.08)), tc + Vector3(0, 0.36, 0)), white, 0.0)
+	for a: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var cp := tc + Vector3(cos(a) * 0.8, 0, sin(a) * 0.8)
+		_b.add_box(Vector3(0.42, 0.05, 0.42), cp + Vector3(0, 0.45, 0), white, Basis(Vector3.UP, a), 0.0)
+		_b.add_box(Vector3(0.42, 0.45, 0.05), cp + Vector3(cos(a) * 0.2, 0.68, sin(a) * 0.2), white, Basis(Vector3.UP, -a + PI * 0.5), 0.0)
+		for lx: float in [-0.17, 0.17]:
+			for lz: float in [-0.17, 0.17]:
+				_b.add_box(Vector3(0.03, 0.45, 0.03), cp + Vector3(lx, 0.22, lz), white, Basis.IDENTITY, 0.0)
+	var gp := Vector3(2.6, top, d0 - 2.6)
+	_b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.6, 0.45, 0.6)), gp + Vector3(0, 0.85, 0)), Color(0.12, 0.12, 0.13), 0.0)
+	for a: float in [0.0, TAU / 3.0, TAU * 2.0 / 3.0]:
+		_b.add_box(Vector3(0.03, 0.75, 0.03), gp + Vector3(cos(a) * 0.2, 0.37, sin(a) * 0.2), Color(0.2, 0.2, 0.22), Basis.IDENTITY, 0.0)
+	# plot kolem zadní zahrady (bílý laťkový, branka vlevo k příjezdu)
+	var fz := bz - 16.0
+	Props.picket_fence(_b, _static, Vector3(-12.6, 0, fz), Vector3(12.6, 0, fz), white)
+	Props.picket_fence(_b, _static, Vector3(12.6, 0, bz + 0.5), Vector3(12.6, 0, fz), white)
+	Props.picket_fence(_b, _static, Vector3(-12.6, 0, fz), Vector3(-12.6, 0, bz - 3.0), white, 2.0, 1.4)
+	# houpačka
+	var sw := Vector3(6.5, 0, bz - 10.0)
+	for sx: float in [-1.2, 1.2]:
+		for dz: float in [-0.7, 0.7]:
+			_bar(_b, sw + Vector3(sx, 0, dz), sw + Vector3(sx * 0.9, 2.3, 0), 0.06, Color(0.55, 0.25, 0.2))
+	_bar(_b, sw + Vector3(-1.1, 2.3, 0), sw + Vector3(1.1, 2.3, 0), 0.07, Color(0.55, 0.25, 0.2))
+	for sx: float in [-0.5, 0.5]:
+		for rx: float in [-0.2, 0.2]:
+			_b.add_box(Vector3(0.02, 1.75, 0.02), sw + Vector3(sx + rx, 1.42, 0), Color(0.3, 0.3, 0.3), Basis.IDENTITY, 0.0)
+		_b.add_box(Vector3(0.5, 0.05, 0.22), sw + Vector3(sx, 0.55, 0), wood)
+	# zahradní kůlna
+	var sh := Vector3(-8.5, 0, bz - 12.5)
+	_b.add_box(Vector3(2.6, 2.2, 2.2), sh + Vector3(0, 1.1, 0), Color(0.42, 0.52, 0.42))
+	_b.add_box(Vector3(0.9, 1.8, 0.05), sh + Vector3(0, 0.95, 1.11), white)
+	_hip_roof(sh, 2.6, 2.2, 2.2, 0.9, 0.2)
+	_col_box(Vector3(2.6, 2.2, 2.2), Transform3D(Basis.IDENTITY, sh + Vector3(0, 1.1, 0)))
+	# sněhulák s mrkví a šálou
+	var sn := Vector3(-3.5, 0, bz - 8.0)
+	for k in 3:
+		var rr: float = [0.55, 0.42, 0.3][k]
+		var yy: float = [0.5, 1.2, 1.75][k]
+		_b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * rr * 2.0), sn + Vector3(0, yy, 0)), Color(0.97, 0.98, 1.0), 0.02)
+	_b.add("cone7", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.08, 0.3, 0.08)), sn + Vector3(0, 1.75, 0.38)), Color(0.95, 0.5, 0.15), 0.0)
+	_b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.62, 0.1, 0.62)), sn + Vector3(0, 1.48, 0)), XMAS_RED, 0.0)
+	_b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.36, 0.3, 0.36)), sn + Vector3(0, 2.1, 0)), Color(0.12, 0.12, 0.13), 0.0)
+	# stromy a keře na zahradě
+	var t := []
+	for p: Vector3 in [Vector3(-10.5, 0, bz - 6.0), Vector3(10.0, 0, bz - 14.0), Vector3(-6.0, 0, bz - 14.5)]:
+		t.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * 1.1), p))
+	Nature.multimesh(self, Nature.tree_mesh(2), t, true, [], 0)
+	WorldMap.add_rect(Rect2(ORIGIN.x - 12.6, ORIGIN.z + fz, 25.2, bz - fz), Color(0.8, 0.85, 0.8), "Zahrada")
 
 
 func _neighbours() -> void:

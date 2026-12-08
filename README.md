@@ -248,6 +248,8 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 - Dovnitř se nechodí, ale za umytými okny jsou vánoční pokoje: obývák se stromkem, krbem a punčochami,
   hala se schodištěm s červeným kobercem, červená jídelna s lustrem, zelená pracovna, zimní zahrada,
   ložnice v patře. Tapety (`shaders/wallpaper.gdshader`), zelené závěsy, věnce; v noci se rozsvítí.
+- Za domem terasa se zábradlím a světýlky, zadní dveře se stříškou, plot, houpačka, kůlna a sněhulák.
+  Cestička od schodů vede kolmo na chodník, cedule a schránka stojí stranou.
 - Cihly: `shaders/brick.gdshader` (z dálky se slijí, bez moaré). HouseBuilder umí `wall_material`,
   `roof: "none"` a `backdrop: false`.
 
