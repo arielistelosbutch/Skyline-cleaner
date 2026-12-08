@@ -522,7 +522,7 @@ func _update_focus() -> void:
 		ex.append(ladder.get_rid())
 	if anchor:
 		ex.append(anchor.get_rid())
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | CleanableWindow.WINDOW_LAYER, ex)
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | CleanableWindow.WINDOW_LAYER | CompanionPet.PET_LAYER, ex)
 	q.collide_with_areas = false
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():

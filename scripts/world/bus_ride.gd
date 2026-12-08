@@ -16,6 +16,8 @@ var bus: MeshInstance3D
 var _fade: ColorRect
 var _layer: CanvasLayer
 var running := false
+var _smoke: CPUParticles3D
+var _last_x := 0.0
 
 
 static func start(w: Countryside, p: Player, target_area: String) -> BusRide:
@@ -33,6 +35,7 @@ func _ready() -> void:
 	bus = MeshInstance3D.new()
 	bus.mesh = Traffic._vehicle_mesh("bus", 0)
 	add_child(bus)
+	_smoke = Traffic.add_exhaust(bus, Vector3(0.8, 0.45, -5.55))
 	_layer = CanvasLayer.new()
 	_layer.layer = 50
 	add_child(_layer)
@@ -52,6 +55,10 @@ func _bus_spot(a: String) -> Vector3:
 func _place_bus(spot: Vector3, x_off: float) -> void:
 	# autobus jede v pruhu u zastávky směrem -X (pravostranný provoz), předek v +Z modelu
 	bus.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), spot + Vector3(x_off, 0, 0))
+	var moving := absf(x_off - _last_x) > 0.001
+	_last_x = x_off
+	Traffic.bounce(bus, 3.0, 1.0 if moving else 0.3)
+	_smoke.emitting = moving
 	bus.reset_physics_interpolation()
 
 

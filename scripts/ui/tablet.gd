@@ -525,7 +525,7 @@ func _company() -> void:
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.pressed.connect(func() -> void:
 				var world := get_tree().get_first_node_in_group("world")
-				if world and player and world.van_travel(dest, player):
+				if world and player and world.van_travel(dest, player, true):
 					get_tree().call_group("ui_root", "close_all"))
 			row.add_child(b)
 	# základna

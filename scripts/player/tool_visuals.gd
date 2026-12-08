@@ -204,16 +204,28 @@ static func _held_pole(t: ToolData) -> Node3D:
 	var axis := Vector3(-0.06, 0.5, -0.6).normalized()
 	var top := grip + axis * (0.5 if t.fold else 0.8)
 	var bottom := grip - axis * 0.2
-	# tyč: spodní díl silnější, horní tenčí, mezi nimi zajišťovací objímky
-	var mid := grip.lerp(top, 0.5)
-	_limb(b, bottom, mid, 0.0145, alu)
-	_limb(b, mid, top, 0.011, alu.lightened(0.08))
-	_limb(b, mid - axis * 0.02, mid + axis * 0.025, 0.019, t.color.darkened(0.25))
-	_limb(b, bottom - axis * 0.012, grip + axis * 0.07, 0.019, dark)
-	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.04), bottom - axis * 0.012), dark, 0.0)
+	# teleskopická tyč (Etapa 9): pogumovaná rukojeť s drážkami, tři výsuvné díly
+	# s rychloupínacími objímkami a kloubový adaptér pod hlavou
+	var seg_a := grip.lerp(top, 0.38)
+	var seg_b := grip.lerp(top, 0.72)
+	_limb(b, bottom, seg_a, 0.0155, alu)
+	_limb(b, seg_a, seg_b, 0.0128, alu.lightened(0.06))
+	_limb(b, seg_b, top, 0.0105, alu.lightened(0.12))
+	for sp: Vector3 in [seg_a, seg_b]:
+		_limb(b, sp - axis * 0.018, sp + axis * 0.022, 0.02, t.color.darkened(0.25))
+		# páčka objímky
+		var side := axis.cross(Vector3.UP).normalized()
+		b.add_box(Vector3(0.012, 0.045, 0.012), sp + side * 0.022 + axis * 0.004, Color(0.2, 0.2, 0.22), MeshBuilder.basis_y(axis), 0.0)
+	_limb(b, bottom - axis * 0.012, grip + axis * 0.09, 0.0205, dark)
+	for k in 6:
+		var rp := bottom + axis * (0.03 + k * 0.045)
+		_limb(b, rp - axis * 0.006, rp + axis * 0.006, 0.0225, dark.lightened(0.08))
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.044), bottom - axis * 0.012), t.color.darkened(0.3), 0.0)
 	if t.fold:
 		for f in [0.3, 0.7]:
 			b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.034), grip.lerp(top, f)), t.color.darkened(0.3), 0.0)
+	# kloub adaptéru: kulička a kužel se závitem
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.03), top - axis * 0.012), Color(0.2, 0.2, 0.22), 0.0)
 	# hlava nástroje
 	var hb := MeshBuilder.basis_y(axis)
 	if hb.x.x < 0.0:
@@ -345,6 +357,38 @@ static func contact_mesh(t: ToolData) -> ArrayMesh:
 				b.add_box(Vector3(0.11, 0.05, 0.07), Vector3(0, -0.11, 0.09), t.color.darkened(0.2), Basis.IDENTITY, 0.0)
 			return b.commit()
 	return rag_mesh()
+
+
+## Spodní díl tyče v pracovním režimu (Etapa 9): osa +Y od konce rukojeti, délka 0,95 m.
+## Pogumovaná rukojeť s drážkami, silnější trubka a rychloupínací objímka nahoře.
+static func pole_lower_mesh(c: Color) -> ArrayMesh:
+	var b := MeshBuilder.new(12)
+	var alu := Color(0.78, 0.8, 0.83)
+	var dark := Color(0.15, 0.15, 0.16)
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.046), Vector3(0, 0.0, 0)), c.darkened(0.3), 0.0)
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.042, 0.34, 0.042)), Vector3(0, 0.17, 0)), dark, 0.0)
+	for k in 7:
+		b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.047, 0.012, 0.047)), Vector3(0, 0.03 + k * 0.045, 0)), dark.lightened(0.08), 0.0)
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.032, 0.95, 0.032)), Vector3(0, 0.475, 0)), alu, 0.0)
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.043, 0.05, 0.043)), Vector3(0, 0.925, 0)), c.darkened(0.25), 0.0)
+	b.add_box(Vector3(0.014, 0.06, 0.014), Vector3(0.024, 0.92, 0), Color(0.2, 0.2, 0.22), Basis.IDENTITY, 0.0)
+	return b.commit()
+
+
+## Horní výsuvný díl tyče: jednotková délka podél +Y (ve hře se natahuje).
+static func pole_upper_mesh() -> ArrayMesh:
+	var b := MeshBuilder.new(13)
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.024, 1.0, 0.024)), Vector3(0, 0.5, 0)), Color(0.86, 0.88, 0.9), 0.0)
+	return b.commit()
+
+
+## Kloubový adaptér na konci tyče: osa +Y, hlava nástroje je v počátku.
+static func pole_tip_mesh(c: Color) -> ArrayMesh:
+	var b := MeshBuilder.new(14)
+	b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.036, 0.07, 0.036)), Vector3(0, -0.085, 0)), c.darkened(0.25), 0.0)
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.034), Vector3(0, -0.045, 0)), Color(0.2, 0.2, 0.22), 0.0)
+	b.add("cone7", Transform3D(Basis.from_scale(Vector3(0.03, 0.04, 0.03)), Vector3(0, -0.02, 0)), Color(0.2, 0.2, 0.22), 0.0)
+	return b.commit()
 
 
 ## Motor rotačního kartáče na konci tyče (netočí se). Lokálně jako contact_mesh.

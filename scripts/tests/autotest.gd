@@ -45,6 +45,8 @@ func _run() -> void:
 	# náhodné události (bouřka, ptáci) by test rozházely – testují se ručně v Etapě 7
 	Settings.weather_events = false
 	Settings.bird_droppings = false
+	# firemní pes by běhal za hráčem po celém testu – zapne se jen v testu Etapy 9
+	CompanionPet.enabled = false
 	var player: Player = main.player
 	var ui: UIRoot = main.ui
 	GameState.reset()
@@ -253,6 +255,7 @@ func _run() -> void:
 	await _atmosphere_checks(player)
 	await _kikuska(player)
 	await _etapa8(player)
+	await _etapa9(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -1570,6 +1573,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "e8":
 		await _shots_e8(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "e9":
+		await _shots_e9(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "strom":
 		await _shots_strom(player)
@@ -4959,3 +4965,261 @@ func _etapa8(_player: Player) -> void:
 	Settings.perfectionist = false
 	_check(is_equal_approx(GameState.complete_threshold(), before), "bez režimu Perfekcionista platí běžný práh")
 	wp.reset_state()
+
+
+func _etapa9(player: Player) -> void:
+	print("--- Etapa 9 ---")
+	var world: Countryside = main.world
+	var peds := get_tree().get_nodes_in_group("pedestrians")
+	_check(peds.size() == 4, "chodci jsou ve všech čtyřech oblastech (%d)" % peds.size())
+	var n_walk := 0
+	var n_dog := 0
+	var n_bike := 0
+	for p in peds:
+		n_walk += (p as Pedestrians).walkers.size()
+		n_bike += (p as Pedestrians).riders.size()
+		for w in (p as Pedestrians).walkers:
+			if w["dog"]:
+				n_dog += 1
+	_check(n_walk >= 40, "po chodnících chodí lidé (%d)" % n_walk)
+	_check(n_dog >= 5, "někteří venčí psa (%d)" % n_dog)
+	_check(n_bike == 4, "cyklisté jezdí na venkově a v Předměstí (%d)" % n_bike)
+	# chodci zůstávají na chodníku: 2 minuty simulace bez hráče
+	var city: Pedestrians = null
+	for p in peds:
+		if p.get_parent() == world.city:
+			city = p
+	var far := Vector3(1e6, 0, 1e6)
+	var space := city.get_world_3d().direct_space_state
+	for i in 1200:
+		for w in city.walkers:
+			city.step_walker(w, 0.1, far, space)
+	var off_walk := 0
+	for w in city.walkers:
+		var ln: Dictionary = city.lanes[w["lane"]]
+		var zs: Array = ln["z"]
+		if float(w["off"]) < minf(zs[0], zs[1]) - 0.01 or float(w["off"]) > maxf(zs[0], zs[1]) + 0.01 or float(w["x"]) < float(ln["x0"]) - 0.1 or float(w["x"]) > float(ln["x1"]) + 0.1:
+			off_walk += 1
+	_check(off_walk == 0, "chodci po 2 minutách pořád chodí po chodníku (%d mimo)" % off_walk)
+	# chodec neprojde hráčem: hráč stojí v jeho stopě
+	var w0: Dictionary = city.walkers[0]
+	var ln0: Dictionary = city.lanes[w0["lane"]]
+	w0["wait"] = 0.0
+	w0["x"] = 0.0
+	w0["dir"] = 1.0
+	w0["sub"] = 0
+	w0["off"] = float(ln0["z"][0])
+	var pl := Vector3(2.0, float(ln0["y"]), float(ln0["z"][0]))
+	var min_d := 99.0
+	for i in 60:
+		city.step_walker(w0, 0.05, pl, space)
+		min_d = minf(min_d, Vector2(float(w0["x"]) - pl.x, float(w0["off"]) - pl.z).length())
+	_check(min_d > 0.45, "chodec hráče obejde nebo počká, neprojde jím (nejblíž %.2f m)" % min_d)
+	# oblečení podle počasí
+	var old_day := GameState.day
+	GameState.day = 6
+	city._update_outfits(true)
+	var coats := city.walkers.filter(func(w): return (w["body_w"] as Node3D).visible).size()
+	_check(coats == city.walkers.size(), "v zimě mají všichni kabát a čepici (%d/%d)" % [coats, city.walkers.size()])
+	GameState.day = 2
+	Weather.rain_now = 0.6
+	city._update_outfits(true)
+	var umbs := city.walkers.filter(func(w): return (w["umb"] as Node3D).visible).size()
+	_check(umbs >= 4, "v dešti nesou deštníky (%d)" % umbs)
+	Weather.rain_now = 0.0
+	city._update_outfits(true)
+	GameState.day = old_day
+	# cyklista před hráčem zastaví
+	var vil: Pedestrians = null
+	for p in peds:
+		if p.get_parent() == world:
+			vil = p
+	var r: Dictionary = vil.riders[0]
+	var bl: Dictionary = vil.bikes[r["lane"]]
+	r["x"] = 0.0
+	var pr := Vector3(3.0 * float(bl["dir"]), 0.0, float(bl["z"]))
+	for i in 40:
+		vil.step_rider(r, 0.05, pr, false)
+	_check(absf(float(r["x"])) < 0.01, "cyklista před hráčem na silnici zastaví")
+	# firemní pes
+	CompanionPet.enabled = true
+	var pet := get_tree().get_first_node_in_group("pet") as CompanionPet
+	_check(pet != null, "firemní pes Flíček bydlí na základně")
+	if pet:
+		var home := pet.home_spot()
+		_check(not world.base.has_van() or home.distance_to(CompanionPet.BASKET) < 4.0 or world.base.van_spot != "zakladna", "domov psa je pelíšek u garáže nebo místo u dodávky")
+		_look(player, CompanyBase.BASE_SPOT + Vector3(2.0, 0, 3.0), CompanyBase.BASE_SPOT + Vector3(2.0, 1.6, -3.0))
+		pet.go_home()
+		await _frames(150)
+		var dd := Vector2(pet.global_position.x - player.global_position.x, pet.global_position.z - player.global_position.z).length()
+		_check(dd < 4.0, "pes přiběhne k hráči (%.1f m)" % dd)
+		_check(absf(pet.global_position.y - player.global_position.y) < 1.0, "pes stojí na zemi (y %.2f)" % pet.global_position.y)
+		# pohladit: hráč se podívá na psa
+		var pp := pet.global_position
+		_look(player, pp + Vector3(0, 0, 1.6), pp + Vector3(0, 0.3, 0))
+		await _frames(4)
+		var foc: Object = player.focus_object
+		_check(foc != null and foc is SimpleInteractable and str((foc as SimpleInteractable).prompt).contains("Pohladit"), "na psa jde zaměřit [E] Pohladit")
+		var before := pet.pets_today
+		player._interact()
+		_check(pet.pets_today == before + 1, "pes se nechá pohladit")
+		# hráč odjede daleko → pes zůstane doma
+		_look(player, City.ORIGIN + City.ARRIVE, City.ORIGIN + City.ARRIVE + Vector3(-5, 1.6, 0))
+		await _frames(20)
+		_check(pet.state == "home", "když je hráč daleko, pes zůstane doma")
+	CompanionPet.enabled = false
+	# cesta dodávkou s animací
+	var end := Transform3D(Basis(Vector3.UP, 0.05), CompanyBase.VAN_POS)
+	var p0 := VanRide.path_at("zakladna", end, 0.0)
+	var p1 := VanRide.path_at("zakladna", end, 1.0)
+	_check(absf(p0.origin.z - VanRide.ROAD_Z) < 0.01, "dodávka na základnu přijíždí po silnici")
+	_check(p1.origin.distance_to(end.origin) < 0.01 and p1.basis.z.dot(end.basis.z) > 0.99, "a zacouvá přesně na své místo")
+	var e2 := Transform3D(Basis(Vector3.UP, PI * 0.5), City.ORIGIN + Vector3(-10, 0, -4.8))
+	_check(VanRide.path_at("mesto", e2, 1.0).origin.distance_to(e2.origin) < 0.01 and VanRide.path_at("mesto", e2, 0.0).origin.distance_to(e2.origin) > 30.0, "ve městě dodávka přijede podél chodníku")
+	if world.base.has_van():
+		var old_lvl := GameState.level
+		GameState.level = maxi(GameState.level, City.UNLOCK_LEVEL)
+		_look(player, CompanyBase.BASE_SPOT, CompanyBase.BASE_SPOT + Vector3(0, 1.6, -3))
+		await _frames(3)
+		_check(world.van_travel("mesto", player, true), "tablet spustí cestu dodávkou s animací")
+		await _frames(2)
+		_check(not get_tree().get_nodes_in_group("van_ride").is_empty(), "dodávka jede (animace běží)")
+		var t := 0.0
+		while not get_tree().get_nodes_in_group("van_ride").is_empty() and t < 12.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		_check(get_tree().get_nodes_in_group("van_ride").is_empty(), "animace jízdy skončí (%.1f s)" % t)
+		_check(player.global_position.distance_to(City.ORIGIN + City.ARRIVE) < 3.0 and not player.ui_open, "hráč vystoupil ve Městě a může chodit")
+		_check(world.base.van_node().global_position.distance_to(CompanyBase.VAN_SPOTS["mesto"][0]) < 0.05, "dodávka stojí na svém místě")
+		world.van_travel("zakladna", player)
+		GameState.level = old_lvl
+		await _frames(3)
+
+
+func _shots_e9(player: Player) -> void:
+	var only := OS.get_environment("E9_ONLY")
+	GameState.level = 18
+	GameState.day = 2
+	GameState.clock = 10.5
+	var world: Countryside = main.world
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	cam.far = 1600.0
+	main.add_child(cam)
+	var views := [
+		["mesto_chodci", City.AREA_ID, City.ORIGIN + Vector3(-6, 2.2, 13.5), City.ORIGIN + Vector3(6, 1.0, 7.5)],
+		["mesto_ulice", City.AREA_ID, City.ORIGIN + Vector3(-20, 3.5, -12.0), City.ORIGIN + Vector3(5, 0.8, 0.0)],
+		["predmesti", Suburb.AREA_ID, Suburb.ORIGIN + Vector3(-30, 2.0, 9.0), Suburb.ORIGIN + Vector3(-15, 0.8, 4.5)],
+		["horizont", Metropolis.AREA_ID, Metropolis.ORIGIN + Vector3(-12, 2.5, 14.0), Metropolis.ORIGIN + Vector3(4, 1.0, 9.0)],
+		["ves", "venkov", Vector3(-6, 2.0, 8.5), Vector3(8, 0.8, 2.0)],
+	]
+	if only == "" or only == "chodci":
+		for v in views:
+			world.travel(v[1], player)
+			_look(player, v[2] - Vector3(0, 1.65, 0), v[3])
+			await _frames(60)
+			# přiblížit kameru k nejbližšímu chodci, ať je vidět detail
+			cam.current = true
+			cam.global_transform = Transform3D(Basis.looking_at(v[3] - v[2], Vector3.UP), v[2])
+			await _frames(5)
+			await _shot("e9_%s" % v[0])
+		# detail: kamera kousek před chodcem (a pejskařem) v každé oblasti
+		for p in get_tree().get_nodes_in_group("pedestrians"):
+			var pd := p as Pedestrians
+			var area := "venkov" if pd.get_parent() == world else str(pd.get_parent().get("AREA_ID"))
+			for want_dog in [false, true]:
+				for w in pd.walkers:
+					if (w["dog"] != null) != want_dog:
+						continue
+					world.travel(area, player)
+					var n: Node3D = w["node"]
+					_look(player, n.global_position + Vector3(0, 0, 0.0), n.global_position + Vector3(1, 1.6, 0))
+					await _frames(4)
+					var at := n.global_position
+					var fwd := Vector3(float(w["dir"]), 0, 0)
+					var road := Vector3(0, 0, -signf(n.position.z))
+					var eye := at + fwd * 3.6 + road * 1.8 + Vector3(0, 1.6, 0)
+					cam.current = true
+					cam.global_transform = Transform3D(Basis.looking_at(at + Vector3(0, 0.9, 0) - eye, Vector3.UP), eye)
+					await _frames(2)
+					await _shot("e9_detail_%s_%s" % [area, "pes" if want_dog else "chodec"])
+					break
+		# zima a déšť
+		GameState.day = 6
+		world.travel(City.AREA_ID, player)
+		await _frames(70)
+		cam.global_transform = Transform3D(Basis.looking_at(views[0][3] - views[0][2], Vector3.UP), views[0][2])
+		await _frames(5)
+		await _shot("e9_zima")
+		GameState.day = 2
+		Weather.rain_now = 0.7
+		await _frames(70)
+		await _shot("e9_dest")
+		Weather.rain_now = 0.0
+	if only == "" or only == "pes":
+		CompanionPet.enabled = true
+		var pet := get_tree().get_first_node_in_group("pet") as CompanionPet
+		world.travel("venkov", player)
+		_look(player, CompanyBase.BASE_SPOT + Vector3(0, 0, 4), CompanyBase.BASE_SPOT + Vector3(0, 1.6, 0))
+		pet.go_home()
+		player.camera.current = true
+		cam.current = true
+		cam.global_transform = Transform3D(Basis.looking_at(CompanionPet.BASKET - (CompanionPet.BASKET + Vector3(2.5, 1.8, 2.5)), Vector3.UP), CompanionPet.BASKET + Vector3(2.5, 1.8, 2.5))
+		# hráč daleko → pes leží v pelíšku
+		_look(player, City.ORIGIN + City.ARRIVE, City.ORIGIN + City.ARRIVE + Vector3(-5, 1.6, 0))
+		await _frames(40)
+		await _shot("e9_pes_pelisek")
+		_look(player, CompanyBase.BASE_SPOT + Vector3(2, 0, 5), CompanyBase.BASE_SPOT + Vector3(2, 1.6, 0))
+		await _frames(120)
+		var pp := pet.global_position
+		cam.global_transform = Transform3D(Basis.looking_at(pp - (pp + Vector3(1.6, 1.0, 1.6)) + Vector3(0, 0.3, 0), Vector3.UP), pp + Vector3(1.6, 1.0, 1.6))
+		await _frames(3)
+		await _shot("e9_pes_u_hrace")
+		pet.pet()
+		await _frames(12)
+		await _shot("e9_pes_pohlazeni")
+	if only == "" or only == "dodavka":
+		if not world.base.has_van():
+			GameState.add_item("company_van")
+			world.base.refresh()
+		await _frames(3)
+		_look(player, CompanyBase.BASE_SPOT, CompanyBase.BASE_SPOT + Vector3(0, 1.6, -3))
+		player.activate_camera()
+		world.van_travel("zakladna", player, true)
+		var t := 0.0
+		var k := 0
+		while not get_tree().get_nodes_in_group("van_ride").is_empty() and t < 12.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if t > 1.6 + k * 1.3 and k < 4:
+				await _shot("e9_dodavka_%d" % k)
+				k += 1
+		await _frames(10)
+		await _shot("e9_dodavka_konec")
+		# auto s kouřem z výfuku ve městě
+		world.travel(City.AREA_ID, player)
+		_look(player, City.ORIGIN + Vector3(0, 0.08, 7.4), City.ORIGIN + Vector3(-12, 1.0, 2.75))
+		player.activate_camera()
+		await _frames(80)
+		await _shot("e9_auta_kour")
+	if only == "" or only == "tyc":
+		ContractManager.accept("pr_dum_maly")
+		GameState.add_item("tele_squeegee")
+		GameState.add_item("tele_mop")
+		var w1 := WindowRegistry.find_window("pr_maly_w1")
+		world.travel(Suburb.AREA_ID, player)
+		_face_wall(player, w1, 0.6)
+		player.activate_camera()
+		await _frames(10)
+		for id in ["tele_squeegee", "tele_mop"]:
+			player.hold(id)
+			await _frames(8)
+			await _shot("e9_drzi_%s" % id)
+			GameState.set_active(id)
+			player.begin_cleaning(w1, w1.plane_to_world(w1.glass_size * 0.5))
+			await _frames(20)
+			await _shot("e9_myje_%s" % id)
+			player.end_cleaning()
+			await _frames(5)
+	player.activate_camera()
+	cam.queue_free()

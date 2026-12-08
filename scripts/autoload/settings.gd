@@ -26,6 +26,8 @@ var check_updates := true
 ## Etapa 8: volitelný režim Perfekcionista – okno je hotové až na 99,5 %, nic se
 ## nedočistí samo, ale zakázky platí o 15 % víc.
 var perfectionist := false
+## Etapa 9: chodci, pejskaři a cyklisté na ulicích (vypnutím ulehčíš slabšímu PC).
+var pedestrians := true
 
 const AA_NAMES := ["Vypnuto", "Rychlé (FXAA)", "MSAA 2×", "MSAA 4×"]
 
@@ -53,6 +55,7 @@ func load_settings() -> void:
 	fullscreen = bool(cf.get_value("video", "fullscreen", fullscreen))
 	check_updates = bool(cf.get_value("game", "check_updates", check_updates))
 	perfectionist = bool(cf.get_value("game", "perfectionist", perfectionist))
+	pedestrians = bool(cf.get_value("game", "pedestrians", pedestrians))
 
 
 func save_settings() -> void:
@@ -71,6 +74,7 @@ func save_settings() -> void:
 	cf.set_value("video", "fullscreen", fullscreen)
 	cf.set_value("game", "check_updates", check_updates)
 	cf.set_value("game", "perfectionist", perfectionist)
+	cf.set_value("game", "pedestrians", pedestrians)
 	cf.save(PATH)
 
 

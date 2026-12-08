@@ -241,6 +241,19 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 - **Režim Perfekcionista** (Nastavení): okno je hotové až na 99,5 % a samo se nedočistí, zakázky ale platí o 15 % víc.
   Roboti a drony dočišťují jako dřív.
 
+### Živý svět (Etapa 9)
+- **Chodci, pejskaři a cyklisté** (`scripts/world/pedestrians.gd`): po chodnících všech oblastí chodí lidé,
+  někteří venčí psa na vodítku. Překážkám a hráči se vyhnou nebo počkají, na konci ulice se otočí.
+  V zimě nosí kabáty a kulichy, v dešti deštníky, v noci je venku jen pár lidí. Na venkově a v Předměstí
+  jezdí u kraje silnice cyklisté a před hráčem zastaví. Jde vypnout v Nastavení.
+- **Firemní pes Flíček** (`scripts/world/companion_pet.gd`): bydlí v pelíšku u garáže, s dodávkou jezdí po
+  zakázkách a čeká u ní. Když je hráč poblíž, běhá za ním, při mytí si sedne pod okno. [E] = pohladit.
+- **Jízda dodávkou** (`scripts/world/van_ride.gd`): po výběru cíle v tabletu dodávka přijede – na základně
+  po silnici a zacouvá na své místo, ve městech zastaví u chodníku.
+- **Kreslené drncání aut**: auta, autobusy i dodávka za jízdy lehce poskakují a z výfuku jde jemný kouř.
+- **Hezčí teleskopické tyče**: pogumovaná rukojeť, výsuvné díly s rychloupínacími objímkami a kloub pod hlavou,
+  v ruce i při mytí.
+
 ### Opravy po hraní a ladicí panel (8. 12.)
 - **Koruny stromů už neproblikávají** (náhodné barvy listí se počítají jednou za strom, ne za pixel).
 - **Neonové názvy budov**: velké svítící cedule na střechách hotelu, obchodního domu, školy, domu Javorová 12
