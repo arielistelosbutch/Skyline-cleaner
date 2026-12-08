@@ -154,6 +154,16 @@ func _strip(b: MeshBuilder, x0: float, z0: float, x1: float, z1: float, y: float
 
 # ------------------------------------------------------------------ terén a ulice
 
+## Šachta sklepních schodů za přístavbou (lokálně, x/z): v zemi je tu díra.
+const CELLAR_DEPTH := 2.0
+
+
+static func cellar_rect() -> Rect2:
+	var bz := HOUSE.z - MAIN_D * 0.5
+	var fz := bz - 4.4 + 0.05     # zadní líc přístavby
+	return Rect2(-5.7, fz - 3.6, 1.4, 3.6)
+
+
 func _ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(700, 700)
@@ -164,9 +174,17 @@ func _ground() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
 	mi.mesh = plane
+	# díra pro sklepní schody (shader zahodí pixely, kolize kolem ní)
+	var r := cellar_rect()
+	mat.set_shader_parameter("hole_min", Vector2(ORIGIN.x + r.position.x, ORIGIN.z + r.position.y))
+	mat.set_shader_parameter("hole_max", Vector2(ORIGIN.x + r.end.x, ORIGIN.z + r.end.y))
 	mi.material_override = mat
 	add_child(mi)
-	_col_box(Vector3(500, 2, 500), Transform3D(Basis.IDENTITY, Vector3(0, -1, 0)))
+	var e := 250.0
+	_col_box(Vector3(r.position.x + e, 2, 2 * e), Transform3D(Basis.IDENTITY, Vector3((r.position.x - e) * 0.5, -1, 0)))
+	_col_box(Vector3(e - r.end.x, 2, 2 * e), Transform3D(Basis.IDENTITY, Vector3((r.end.x + e) * 0.5, -1, 0)))
+	_col_box(Vector3(r.size.x, 2, r.position.y + e), Transform3D(Basis.IDENTITY, Vector3(r.get_center().x, -1, (r.position.y - e) * 0.5)))
+	_col_box(Vector3(r.size.x, 2, e - r.end.y), Transform3D(Basis.IDENTITY, Vector3(r.get_center().x, -1, (r.end.y + e) * 0.5)))
 
 
 func _street() -> void:
@@ -926,30 +944,56 @@ func _backyard() -> void:
 	# úzké okénko u rohu hlavního domu
 	_b.add_box(Vector3(0.45, 1.1, 0.06), Vector3(ex0 - 0.6, 2.0, bz - 0.03), white)
 	_b.add_box(Vector3(0.33, 0.95, 0.02), Vector3(ex0 - 0.6, 2.0, bz - 0.07), Color(0.75, 0.82, 0.86), Basis.IDENTITY, 0.0)
-	# schody do sklepa: šachta s betonovou obrubou, schody mizí do tmy, černé zábradlí
-	var sx0 := -5.6
-	var sx1 := -4.4
-	var s0 := fz - 0.05
-	var s1 := fz - 2.6
+	# schody do sklepa: skutečná šachta pod zemí (v zemi je díra, viz CELLAR), stupně
+	# vedou od zahrady dolů ke sklepním dveřím u zdi, zábradlí jen po stranách
+	var r := cellar_rect()
+	var sx0 := r.position.x
+	var sx1 := r.end.x
+	var s1 := r.position.y        # horní konec u zahrady (vstup)
+	var s0 := r.end.y             # dolní konec u zdi přístavby
+	var depth := CELLAR_DEPTH
+	var cx := (sx0 + sx1) * 0.5
+	var wall_t := 0.16
+	# boční stěny šachty (beton) s nízkou obrubou nad zemí
 	for side: float in [sx0, sx1]:
-		_b.add_box(Vector3(0.18, 0.32, s0 - s1), Vector3(side, 0.16, (s0 + s1) * 0.5), concrete)
-		_col_box(Vector3(0.18, 1.0, s0 - s1), Transform3D(Basis.IDENTITY, Vector3(side, 0.5, (s0 + s1) * 0.5)))
-	_b.add_box(Vector3(sx1 - sx0 + 0.18, 0.32, 0.18), Vector3((sx0 + sx1) * 0.5, 0.16, s0 - 0.02), concrete)
-	var steps := 7
+		var inner := side + (wall_t * 0.5 if side == sx0 else -wall_t * 0.5)
+		_b.add_box(Vector3(wall_t, depth + 0.32, s0 - s1), Vector3(inner, (0.32 - depth) * 0.5, (s0 + s1) * 0.5), concrete)
+		_col_box(Vector3(wall_t, depth + 1.2, s0 - s1), Transform3D(Basis.IDENTITY, Vector3(inner, (1.2 - depth) * 0.5, (s0 + s1) * 0.5)))
+	# stěna u domu se sklepními dveřmi
+	_b.add_box(Vector3(sx1 - sx0, depth + 0.32, wall_t), Vector3(cx, (0.32 - depth) * 0.5, s0 - wall_t * 0.5), concrete.darkened(0.08))
+	_b.add_box(Vector3(0.8, 1.85, 0.05), Vector3(cx, -depth + 0.95, s0 - wall_t - 0.02), Color(0.32, 0.2, 0.13))
+	_b.add_box(Vector3(0.08, 0.03, 0.04), Vector3(cx + 0.28, -depth + 0.95, s0 - wall_t - 0.06), Color(0.8, 0.68, 0.35), Basis.IDENTITY, 0.0)
+	# podesta dole a stupně nahoru k zahradě
+	var land := 0.9
+	var w := sx1 - sx0 - wall_t * 2.0
+	_b.add_box(Vector3(w, 0.2, land), Vector3(cx, -depth - 0.1, s0 - wall_t - land * 0.5), concrete.darkened(0.2))
+	_col_box(Vector3(w, 0.2, land), Transform3D(Basis.IDENTITY, Vector3(cx, -depth - 0.1, s0 - wall_t - land * 0.5)))
+	var steps := 8
+	var run := (s0 - wall_t - land - s1) / steps
+	var rise := depth / (steps + 1)
 	for k in steps:
-		var t := float(k) / steps
-		var col := concrete.darkened(0.25 + t * 0.6)
-		_b.add_box(Vector3(sx1 - sx0 - 0.18, 0.03, (s0 - s1) / steps), Vector3((sx0 + sx1) * 0.5, 0.035, s1 + (k + 0.5) * (s0 - s1) / steps), col, Basis.IDENTITY, 0.0)
-	_b.add_box(Vector3(sx1 - sx0 - 0.18, 0.5, 0.05), Vector3((sx0 + sx1) * 0.5, 0.25, s0 - 0.12), Color(0.04, 0.04, 0.05), Basis.IDENTITY, 0.0)
+		# k = 0 nahoře u vstupu, podesta je o stupeň níž než poslední
+		var top := -rise * (k + 1)
+		var z := s1 + (k + 0.5) * run
+		var col := concrete.darkened(0.05 + 0.25 * float(k) / steps)
+		_b.add_box(Vector3(w, top + depth, run), Vector3(cx, (top - depth) * 0.5, z), col)
+		_b.add_box(Vector3(w, 0.03, 0.05), Vector3(cx, top + 0.005, z - run * 0.5 + 0.025), col.lightened(0.15), Basis.IDENTITY, 0.0)
+		_col_box(Vector3(w, top + depth, run), Transform3D(Basis.IDENTITY, Vector3(cx, (top - depth) * 0.5, z)))
+	# světlo nad sklepními dveřmi (v noci)
+	_bulbs.add_box(Vector3(0.12, 0.16, 0.08), Vector3(cx, -depth + 2.05, s0 - wall_t - 0.05), Color(1.0, 0.88, 0.6), Basis.IDENTITY, 0.0)
+	# černé zábradlí po obou stranách, vstup od zahrady volný
 	for side: float in [sx0, sx1]:
-		_bar(_b, Vector3(side, 0.32, s1 + 0.05), Vector3(side, 1.2, s1 + 0.05), 0.04, black)
-		_bar(_b, Vector3(side, 1.2, s1 + 0.05), Vector3(side, 1.2, s0 - 0.1), 0.04, black)
+		var rx := side + (0.05 if side == sx0 else -0.05)
+		_bar(_b, Vector3(rx, 0.32, s1 + 0.08), Vector3(rx, 1.2, s1 + 0.08), 0.035, black)
+		_bar(_b, Vector3(rx, 0.32, s0 - 0.1), Vector3(rx, 1.2, s0 - 0.1), 0.035, black)
+		_bar(_b, Vector3(rx, 1.2, s1 + 0.08), Vector3(rx, 1.2, s0 - 0.1), 0.035, black)
 		var n := 8
 		for i in n:
-			var z := lerpf(s1 + 0.3, s0 - 0.3, float(i) / (n - 1))
-			_b.add_box(Vector3(0.02, 0.88, 0.02), Vector3(side, 0.76, z), black, Basis.IDENTITY, 0.0)
-	_bar(_b, Vector3(sx0, 1.2, s1 + 0.05), Vector3(sx1, 1.2, s1 + 0.05), 0.04, black)
-	_col_box(Vector3(sx1 - sx0, 1.2, 0.1), Transform3D(Basis.IDENTITY, Vector3((sx0 + sx1) * 0.5, 0.6, s1)))
+			var z := lerpf(s1 + 0.35, s0 - 0.35, float(i) / (n - 1))
+			_b.add_box(Vector3(0.02, 0.88, 0.02), Vector3(rx, 0.76, z), black, Basis.IDENTITY, 0.0)
+		# zábradlí dolů podél schodů (uvnitř šachty)
+		var ix := side + (wall_t + 0.04 if side == sx0 else -wall_t - 0.04)
+		_bar(_b, Vector3(ix, 0.85, s1 + 0.1), Vector3(ix, -depth + 0.9, s0 - wall_t - land + 0.1), 0.025, black)
 	# popelnice u zdi
 	for k in 3:
 		var tp := Vector3(-0.2 - k * 0.72 + 2.6, 0, fz - 0.45)
@@ -1110,7 +1154,7 @@ func _trees() -> void:
 	var grass := []
 	for i in 1200:
 		var p := Vector2(_rng.randf_range(-70, 70), _rng.randf_range(-45, 40))
-		if absf(p.y) < 7.0 or (absf(p.x) < 14.0 and p.y < -12.0 and p.y > -30.0):
+		if absf(p.y) < 7.0 or (absf(p.x) < 14.0 and p.y < -12.0 and p.y > -30.0) or cellar_rect().grow(0.3).has_point(p):
 			continue
 		grass.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.0)), Vector3(p.x, 0, p.y)))
 	Nature.multimesh(self, Nature.grass_mesh(), grass, false).material_override = Nature.grass_mat()
