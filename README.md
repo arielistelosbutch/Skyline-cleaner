@@ -229,6 +229,18 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
   posune k nejbližšímu kraji bočního okna, místo aby vedla přes něj; židle u psacích stolů a stolů kuchyně,
   kavárny a třídy jsou otočené ke stolu (ve třídě žáci sedí čelem k tabuli).
 
+### Sváteční pohlazení (Etapa 8)
+- **Sezónní výzdoba** (`scripts/world/decorations.gd`): v zimě světýlka pod okapy obydlených domů, věnce na dveřích,
+  vánoční stromy na návsi, v Předměstí, na náměstí v Brodci a v Horizontu a sněhuláci; na jaře a v létě květináče
+  u dveří (v létě se slunečnicemi), na podzim dýně a listí. Světýlka večer svítí naplno.
+- **Živější interiéry**: za okny obydlených pokojů záclony, vnitřní parapet s květinami, knížkami, svíčkou a občas
+  spící kočkou. V noci mají okna různá světla (teplá lampa, zářivka, blikající televize, barevná lampička).
+- **Hezčí mokré sklo**: čerstvý nástřik dělá pěnu z bublinek, osychající voda hraje duhou.
+- **Déšť**: když prší, rozdělané okno pod širým nebem je pořád mokré (špína jde dolů snáz, stačí míň přípravku),
+  ale kapky nechávají drobné skvrnky, které je potřeba doleštit.
+- **Režim Perfekcionista** (Nastavení): okno je hotové až na 99,5 % a samo se nedočistí, zakázky ale platí o 15 % víc.
+  Roboti a drony dočišťují jako dřív.
+
 ### Rotační kartáče a vyvážení nástrojů (12. 11.)
 * **Rotační kartáč na teleskopické tyči** (`brush_tele`, 2 600 Kč, úroveň 7, pověst ★★★): točí se a myje sám,
   hráč ho jen přitlačí [LMB] a pomalu s ním jezdí po skle – žádné drhnutí ze strany na stranu. Dosah +1,7 m,

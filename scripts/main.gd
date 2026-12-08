@@ -25,6 +25,14 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		world.build_area(k)
+	# sezónní výzdoba (potřebuje hotové kolize všech oblastí)
+	var deco := Decorations.new()
+	deco.name = "Decorations"
+	deco.atmosphere = world.atmosphere
+	world.add_child(deco)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	deco.build()
 	# Zahřátí shaderů: za načítací obrazovkou se kamera podívá do každé oblasti,
 	# aby se materiály zkompilovaly teď, a ne až při první návštěvě (záseky).
 	loading.set_progress(0.85, "Připravuji grafiku")

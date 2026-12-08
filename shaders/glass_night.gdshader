@@ -41,7 +41,14 @@ void fragment() {
 			cell = vec2(floor((wpos.x + wpos.z) / 1.9), floor(wpos.y / 3.4));
 		}
 		float lit = step(0.5, hash(cell));
-		vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.95, 0.92, 0.85), hash(cell + 3.7));
+		float pick = hash(cell + 3.7);
+		vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.95, 0.92, 0.85), pick);
+		// tu a tam televize nebo barevná lampička (Etapa 8)
+		if (pick > 0.8 && pick < 0.9) {
+			warm = vec3(0.45, 0.6, 1.0) * (0.6 + 0.25 * sin(TIME * 3.1 + pick * 50.0) + 0.15 * sin(TIME * 7.7));
+		} else if (pick >= 0.9) {
+			warm = mix(vec3(1.0, 0.5, 0.55), vec3(0.75, 0.55, 1.0), fract(pick * 13.0));
+		}
 		EMISSION = warm * lit * night_amount * 0.6;
 	}
 }

@@ -250,7 +250,7 @@ func _process(delta: float) -> void:
 ## Konec průjezdu celým oknem: skoro hotové okno se dočistí, jinak další průjezd.
 func _end_pass() -> void:
 	_wp = 0
-	window.finish_if_almost()
+	window.finish_if_almost(true)
 	if window.completed:
 		_finish(State.DONE)
 		return
