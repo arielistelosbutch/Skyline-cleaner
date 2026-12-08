@@ -1444,7 +1444,8 @@ func travel(area: String, player, van_dest: String = "") -> bool:
 
 
 ## Cesta firemní dodávkou (odkudkoli). dest: "zakladna", "venkov", "predmesti", "mesto", "velkomesto".
-func van_travel(dest: String, player) -> bool:
+## animate = s animací příjezdu dodávky (VanRide, z tabletu); testy jedou bez ní.
+func van_travel(dest: String, player, animate: bool = false) -> bool:
 	if not GameState.has_item("company_van"):
 		Events.toast("Firemní dodávku koupíš v obchodě (kategorie Firma).", "info")
 		return false
@@ -1452,6 +1453,13 @@ func van_travel(dest: String, player) -> bool:
 		Events.toast("Do dodávky nastoupíš, až budeš stát na zemi (ne na žebříku, laně nebo plošině).", "info")
 		return false
 	var area := "venkov" if dest == "zakladna" else dest
+	if animate:
+		if not get_tree().get_nodes_in_group("van_ride").is_empty() or not get_tree().get_nodes_in_group("bus_ride").is_empty():
+			return false
+		if not _travel_allowed(area):
+			return false
+		VanRide.start(self, player, dest)
+		return true
 	if not travel(area, player, dest):
 		return false
 	if dest == "zakladna":

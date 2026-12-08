@@ -396,6 +396,10 @@ func _lay_on_roof(lad: Ladder, slot: int) -> void:
 	lad.lay_down(center - d.normalized() * lad.length * 0.5, _van.rotation.y)
 
 
+func van_node() -> Node3D:
+	return _van
+
+
 func van_position() -> Vector3:
 	return _van.global_position if _van else VAN_POS
 

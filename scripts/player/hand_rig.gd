@@ -12,6 +12,8 @@ var upper_arm: MeshInstance3D
 var bottle: Node3D
 ## Teleskopická tyč (jen u nástrojů s reach_bonus).
 var pole: MeshInstance3D
+var pole_lower: MeshInstance3D
+var pole_tip: MeshInstance3D
 ## Ruka svírající tyč, rukojeť stěrky nebo tělo kartáče (místo ploché dlaně).
 var grip: MeshInstance3D
 var _grip_thin: ArrayMesh
@@ -62,14 +64,19 @@ func _ready() -> void:
 	bottle.visible = false
 	add_child(bottle)
 
-	var pb := MeshBuilder.new(7)
-	pb.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.026, 1.0, 0.026)), Vector3(0, 0.5, 0)), Color(0.78, 0.8, 0.83), 0.02)
-	pb.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.036, 0.25, 0.036)), Vector3(0, 0.12, 0)), Color(0.15, 0.15, 0.16), 0.02)
 	pole = MeshInstance3D.new()
-	pole.mesh = pb.commit()
+	pole.mesh = ToolVisuals.pole_upper_mesh()
 	pole.visible = false
 	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pole)
+	pole_lower = MeshInstance3D.new()
+	pole_lower.visible = false
+	pole_lower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pole_lower)
+	pole_tip = MeshInstance3D.new()
+	pole_tip.visible = false
+	pole_tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pole_tip)
 
 	_grip_thin = ToolVisuals.grip_mesh(0.016)
 	_grip_thick = ToolVisuals.grip_mesh(0.034)
@@ -115,6 +122,11 @@ func begin(tool: ToolData) -> void:
 	rag_node.material_override = null if _visual == "squeegee" or _visual == "brush" or _visual == "finger" else _rag_mat
 	_tele = tool.reach_bonus > 0.0
 	pole.visible = _tele
+	pole_lower.visible = _tele
+	pole_tip.visible = _tele
+	if _tele:
+		pole_lower.mesh = ToolVisuals.pole_lower_mesh(tool.color)
+		pole_tip.mesh = ToolVisuals.pole_tip_mesh(tool.color)
 	brush_body.visible = _visual == "brush"
 	if brush_body.visible:
 		brush_body.mesh = ToolVisuals.brush_pole_mesh(tool.color) if _tele else ToolVisuals.brush_body_mesh(tool.color)
@@ -216,8 +228,14 @@ func pose(c: CleaningController, delta: float) -> void:
 			# motor kartáče sedí na konci tyče a netočí se, tyč vede do jeho zadní části
 			brush_body.global_transform = Transform3D(base, contact)
 			head = contact + n * 0.15
-		_place_limb(pole, grip_at, head)
 		var ax := (head - grip_at).normalized()
+		var start := grip_at - ax * 0.2
+		var total := start.distance_to(head)
+		var low := minf(0.95, total * 0.55)
+		var pb := MeshBuilder.basis_y(ax)
+		pole_lower.global_transform = Transform3D(pb * Basis.from_scale(Vector3(1.0, low / 0.95, 1.0)), start)
+		_place_limb(pole, start + ax * (low - 0.03), head - ax * 0.1)
+		pole_tip.global_transform = Transform3D(pb, head)
 		grip.global_transform = Transform3D(ToolVisuals.grip_basis(ax), grip_at + ax * 0.12)
 		palm_pos = grip_at + ax * 0.12
 		wrist = palm_pos - ax * 0.06 + cam.basis.x * 0.03

@@ -13,6 +13,7 @@ const STOP_DIST := 7.0
 const GAP := 9.0
 
 static var _mesh_cache := {}
+static var _puff_mesh: SphereMesh
 
 var lanes: Array = []
 var vehicles: Array = []   # {"node", "lane", "x", "speed", "len", "wait"}
@@ -43,8 +44,12 @@ func _ready() -> void:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			add_child(node)
 			var length := 4.0 if kind == "car" else (11.0 if kind == "bus" else 22.0)
+			var smoke: CPUParticles3D = null
+			if kind != "tram":
+				smoke = add_exhaust(node, Vector3(0.5, 0.32, -length * 0.5 - 0.05) if kind == "car" else Vector3(0.8, 0.45, -length * 0.5 - 0.05))
 			var v := {"node": node, "lane": li, "x": float(ln["x0"]) + span * (k + _rng.randf() * 0.5) / count,
-				"speed": float(ln.get("speed", 9.0)) * _rng.randf_range(0.85, 1.1), "len": length, "wait": 0.0, "kind": kind}
+				"speed": float(ln.get("speed", 9.0)) * _rng.randf_range(0.85, 1.1), "len": length, "wait": 0.0, "kind": kind,
+				"seed": _rng.randf() * 100.0, "smoke": smoke, "moving": false}
 			vehicles.append(v)
 			_place(v)
 
@@ -54,6 +59,7 @@ func _process(delta: float) -> void:
 	var pl := to_local(player.global_position) if player else Vector3(1e9, 0, 1e9)
 	for v in vehicles:
 		step(v, delta, pl)
+		_place(v)
 
 
 ## Jeden krok vozidla (veřejné kvůli testu).
@@ -96,7 +102,6 @@ func step(v: Dictionary, delta: float, player_local: Vector3) -> void:
 		nx = start
 	v["node"].visible = true
 	v["x"] = nx
-	_place(v)
 
 
 ## Je začátek pruhu volný (aby se vozidlo po návratu neobjevilo v jiném)?
@@ -112,9 +117,67 @@ func _start_clear(v: Dictionary, start: float) -> bool:
 func _place(v: Dictionary) -> void:
 	var ln: Dictionary = lanes[v["lane"]]
 	var node: MeshInstance3D = v["node"]
+	var moving := absf(float(v["x"]) - float(v.get("px", v["x"]))) > 0.0001
+	v["px"] = v["x"]
 	node.position = Vector3(float(v["x"]), 0.0, float(ln["z"]))
 	# auto má předek v +Z → natočit podle směru po X
-	node.rotation.y = PI * 0.5 if float(ln["dir"]) > 0.0 else -PI * 0.5
+	node.rotation = Vector3(0, PI * 0.5 if float(ln["dir"]) > 0.0 else -PI * 0.5, 0)
+	if v["kind"] != "tram":
+		bounce(node, float(v["seed"]), 1.0 if moving else 0.25)
+	if v["smoke"]:
+		(v["smoke"] as CPUParticles3D).emitting = moving and node.visible
+
+
+## Etapa 9: kreslené drncání karoserie – jemné poskakování a kolébání (amount 0..1).
+static func bounce(node: Node3D, seed_value: float, amount: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001 + seed_value
+	var hop := (sin(t * 13.0) * 0.6 + sin(t * 21.7 + 1.3) * 0.4) * 0.018 * amount
+	node.position.y += absf(hop)
+	node.rotation.x += sin(t * 9.3 + 0.7) * 0.012 * amount
+	node.rotation.z += sin(t * 7.1 + 2.1) * 0.01 * amount
+
+
+## Etapa 9: jemný kouř z výfuku (šedé obláčky, které se zvětšují a mizí). Vrací částice,
+## emitting zapíná volající, když vozidlo jede.
+static func add_exhaust(node: Node3D, at: Vector3) -> CPUParticles3D:
+	if _puff_mesh == null:
+		_puff_mesh = SphereMesh.new()
+		_puff_mesh.radius = 0.12
+		_puff_mesh.height = 0.24
+		_puff_mesh.radial_segments = 8
+		_puff_mesh.rings = 4
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color(0.82, 0.82, 0.84, 0.35)
+		_puff_mesh.material = m
+	var p := CPUParticles3D.new()
+	p.name = "Exhaust"
+	p.mesh = _puff_mesh
+	p.amount = 10
+	p.lifetime = 1.4
+	p.local_coords = false
+	p.position = at
+	p.direction = Vector3(0, 0.4, -1)
+	p.spread = 18.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.6
+	p.gravity = Vector3(0, 0.25, 0)
+	p.damping_min = 0.4
+	p.damping_max = 0.8
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.35))
+	sc.add_point(Vector2(1, 1.6))
+	p.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.55))
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	p.color_ramp = g
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(p)
+	return p
 
 
 static func _vehicle_mesh(kind: String, color_idx: int) -> ArrayMesh:

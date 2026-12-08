@@ -33,6 +33,9 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	deco.build()
+	# Etapa 9: chodci, pejskaři, cyklisté a firemní pes
+	Pedestrians.populate(world)
+	CompanionPet.create(world, world.base)
 	# Zahřátí shaderů: za načítací obrazovkou se kamera podívá do každé oblasti,
 	# aby se materiály zkompilovaly teď, a ne až při první návštěvě (záseky).
 	loading.set_progress(0.85, "Připravuji grafiku")
