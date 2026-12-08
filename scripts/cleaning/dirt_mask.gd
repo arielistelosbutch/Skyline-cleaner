@@ -312,6 +312,22 @@ func add_bird(c: Vector2, r: float, seed_value: int) -> void:
 	_rebuild_bytes()
 
 
+## Etapa 8 – déšť: namočí celé sklo aspoň na `level` (špína povolí jako po nástřiku vodou)
+## a přidá pár drobných skvrnek po kapkách, které je potřeba doleštit.
+func rain(level: float, spots: int) -> void:
+	for i in wet.size():
+		if wet[i] < level:
+			wet[i] = level
+	for k in spots:
+		var c := Vector2(_rng.randf() * size_m.x, _rng.randf() * size_m.y)
+		_splat(c, _rng.randf_range(0.007, 0.014), 0.6, 0.3, true, DirtTypes.DROPS)
+	if spots > 0:
+		current_total = _sum()
+		initial_total = maxf(initial_total, current_total)
+	_rebuild_bytes()
+	wet_active = true
+
+
 func _apply_extra(e: Array) -> void:
 	_rng.seed = int(e[3])
 	_bird_splat(Vector2(float(e[0]), float(e[1])), float(e[2]))

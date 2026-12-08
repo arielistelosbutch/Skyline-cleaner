@@ -286,7 +286,13 @@ func blade_width_mult() -> float:
 	return Talents.mult("blade_width")
 
 
+const PERFECTIONIST_THRESHOLD := 0.995
+const PERFECTIONIST_BONUS := 1.15
+
+
 func complete_threshold() -> float:
+	if Settings.perfectionist:
+		return PERFECTIONIST_THRESHOLD
 	return Talents.min_value("complete_threshold", CleanableWindow.COMPLETE_THRESHOLD)
 
 
@@ -311,6 +317,8 @@ func reward_multiplier() -> float:
 	var m := Talents.mult("reward") * (1.0 + 0.05 * (stars() - 1))
 	if has_item("base_hall"):
 		m *= 1.05
+	if Settings.perfectionist:
+		m *= PERFECTIONIST_BONUS
 	return m
 
 

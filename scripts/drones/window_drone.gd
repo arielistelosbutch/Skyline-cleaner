@@ -388,7 +388,7 @@ func _hover_at(p: Vector2) -> void:
 
 func _end_pass() -> void:
 	_wp = 0
-	window.finish_if_almost()
+	window.finish_if_almost(true)
 	if window.completed:
 		depot.on_window_done(self)
 		return

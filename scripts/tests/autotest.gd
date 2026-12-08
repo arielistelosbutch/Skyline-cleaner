@@ -252,6 +252,7 @@ func _run() -> void:
 	await _cosmetics(player)
 	await _atmosphere_checks(player)
 	await _kikuska(player)
+	await _etapa8(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -1566,6 +1567,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "fb":
 		await _shots_fb(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "e8":
+		await _shots_e8(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "strom":
 		await _shots_strom(player)
@@ -4642,3 +4646,202 @@ func _shots_fb(player: Player) -> void:
 	_look(player, meadow, meadow + Vector3(2.0, -1.2, 2.0))
 	await _frames(20)
 	await _shot("fb_trava_dolu")
+
+
+## Snímky Etapy 8 (CLEARVIEW_SET=e8): sezónní výzdoba, interiéry, mokré sklo.
+func _shots_e8(player: Player) -> void:
+	var deco: Decorations = get_tree().get_first_node_in_group("decorations")
+	var only := OS.get_environment("E8_ONLY")
+	GameState.level = 18
+	# dům na vsi s dveřmi (pohled zepředu na dveře)
+	var door_views := []
+	for h in get_tree().get_nodes_in_group("houses"):
+		var house := h as Node3D
+		if not house.get_meta("lived_in", false):
+			continue
+		var pxf := (house.get_parent() as Node3D).global_transform
+		for d in house.get_meta("doors", []):
+			var p: Vector3 = pxf * (d["pos"] as Vector3)
+			var n: Vector3 = (pxf.basis * (d["normal"] as Vector3)).normalized()
+			door_views.append([p, n, house.name])
+	print("  e8 domy s dveřmi: ", door_views.size(), " stromy: ", deco.trees, " sněhuláci: ", deco.snowmen.size(), " osvětlené domy: ", deco.lit_houses)
+	if only == "" or only == "sklo":
+		GameState.day = 2
+		GameState.clock = 11.0
+		main.world.travel("venkov", player)
+		var ids := ["novak_w1_obyvak", "novak_w2_kuchyn"]
+		for k in ids.size():
+			var w := WindowRegistry.find_window(ids[k])
+			if w == null:
+				continue
+			w.reset_state()
+			w.activate()
+			var n := w.normal()
+			_look(player, w.global_position + n * 2.3 - Vector3(0, 1.4, 0), w.global_position)
+			player.global_position.y = w.global_position.y - 1.55
+			if k == 0:
+				w.mask.spray(w.glass_size * 0.5, 0.35)
+				w.mask.spray(w.glass_size * Vector2(0.3, 0.6), 0.25)
+			else:
+				w.mask.clear_all()
+				w.mask.spray(w.glass_size * 0.5, 0.5)
+				w.mask.update_wet(12.0)
+			w.mask.flush()
+			await _frames(12)
+			await _shot("e8_sklo%d" % k)
+		for k in ids.size():
+			var w := WindowRegistry.find_window(ids[k])
+			if w:
+				w.reset_state()
+	if only == "" or only == "interier":
+		GameState.day = 2
+		for id in ["pr_dum_b_w1", "pr_byty_p1_2", "pr_maly_w4", "novak_w1_obyvak"]:
+			var w := WindowRegistry.find_window(id)
+			if w == null:
+				print("  e8 okno nenalezeno ", id)
+				continue
+			main.world.travel(_area_of(w.global_position), player)
+			w.reset_state()
+			w.activate()
+			w.mask.clear_all()
+			w.mask.flush()
+			var n := w.normal()
+			_look(player, w.global_position + n * 1.6 - Vector3(0, 1.5, 0), w.global_position - n * 1.5)
+			player.global_position.y = w.global_position.y - 1.55
+			for t in [11.0, 21.5]:
+				GameState.clock = t
+				await _frames(15)
+				await _shot("e8_interier_%s_%d" % [id, int(t)])
+			w.reset_state()
+	var seasons := [[6, "zima"], [4, "podzim"], [2, "leto"], [0, "jaro"]]
+	for sv in seasons:
+		if only != "" and only != "deco" and only != sv[1]:
+			continue
+		GameState.day = sv[0]
+		GameState.clock = 11.0
+		await _frames(5)
+		for i in [0, 3, 6]:
+			if i >= door_views.size():
+				continue
+			var dv: Array = door_views[i]
+			var p: Vector3 = dv[0]
+			var n: Vector3 = dv[1]
+			var side := n.cross(Vector3.UP)
+			_look(player, p + n * 7.0 + side * 2.0, p + Vector3(0, 1.8, 0))
+			await _frames(25)
+			await _shot("e8_%s_dum%d" % [sv[1], i])
+		if sv[1] == "zima":
+			for t in deco.trees.size():
+				var tp: Vector3 = deco.trees[t]
+				main.world.travel(_area_of(tp), player)
+				_look(player, tp + Vector3(-9.0, 0.0, -6.0), tp + Vector3(0, 3.0, 0))
+				player.global_position.y = tp.y + 0.05
+				await _frames(30)
+				await _shot("e8_zima_strom%d" % t)
+			# noc
+			GameState.clock = 21.5
+			main.world.travel("venkov", player)
+			await _frames(10)
+			for i in [0, 3]:
+				if i >= door_views.size():
+					continue
+				var dv: Array = door_views[i]
+				var p: Vector3 = dv[0]
+				var n: Vector3 = dv[1]
+				var side := n.cross(Vector3.UP)
+				_look(player, p + n * 9.0 + side * 3.0, p + Vector3(0, 2.0, 0))
+				await _frames(25)
+				await _shot("e8_zima_noc_dum%d" % i)
+			if deco.trees.size() > 0:
+				var tp: Vector3 = deco.trees[0]
+				_look(player, tp + Vector3(-9.0, 0.0, -6.0), tp + Vector3(0, 3.0, 0))
+				await _frames(25)
+				await _shot("e8_zima_noc_strom")
+
+
+func _area_of(p: Vector3) -> String:
+	if p.distance_to(Suburb.ORIGIN) < 600.0:
+		return Suburb.AREA_ID
+	if p.distance_to(City.ORIGIN) < 600.0:
+		return City.AREA_ID
+	if p.distance_to(Metropolis.ORIGIN) < 900.0:
+		return "velkomesto"
+	return "venkov"
+
+
+## Etapa 8: sezónní výzdoba, interiéry, déšť na okně, režim Perfekcionista.
+func _etapa8(_player: Player) -> void:
+	print("--- Etapa 8 ---")
+	var deco: Decorations = get_tree().get_first_node_in_group("decorations")
+	_check(deco != null and deco.built, "výzdoba je postavená")
+	if deco == null:
+		return
+	_check(deco.trees.size() == 4, "vánoční stromy stojí ve všech čtyřech oblastech (%d)" % deco.trees.size())
+	_check(deco.lit_houses >= 15, "světýlka visí na obydlených domech (%d)" % deco.lit_houses)
+	_check(deco.snowmen.size() >= 3, "sněhuláci stojí (%d)" % deco.snowmen.size())
+	var old_day := GameState.day
+	var old_clock := GameState.clock
+	GameState.clock = 11.0
+	GameState.day = 6
+	await _frames(3)
+	_check(deco.season_visible("Zima") and not deco.season_visible("Leto"), "v zimě je vidět vánoční výzdoba, letní ne")
+	_check(deco._tree_bodies.all(func(b: StaticBody3D) -> bool: return b.collision_layer == 1), "v zimě se o vánoční strom dá opřít (kolize)")
+	GameState.day = 2
+	await _frames(3)
+	_check(not deco.season_visible("Zima") and deco.season_visible("Leto") and deco.season_visible("Jaro"), "v létě jsou u dveří květiny se slunečnicemi, vánoce zmizí")
+	_check(deco._tree_bodies.all(func(b: StaticBody3D) -> bool: return b.collision_layer == 0), "v létě vánoční strom nepřekáží")
+	GameState.day = 4
+	await _frames(3)
+	_check(deco.season_visible("Podzim") and not deco.season_visible("Jaro"), "na podzim dýně a listí")
+	GameState.day = old_day
+	GameState.clock = old_clock
+	await _frames(2)
+	# žádná výzdoba nesmí stínit omyvatelným oknům
+	var blocked := 0
+	for p in deco.trees + deco.snowmen:
+		if Nature.blocks_window(deco, p, 0.6):
+			blocked += 1
+	_check(blocked == 0, "stromy a sněhuláci nestojí před omyvatelnými okny")
+
+	# déšť na rozdělaném okně
+	var w := WindowRegistry.find_window("novak_w5_pracovna")
+	w.reset_state()
+	w.activate()
+	w.touched = true
+	var c0 := w.cleanliness()
+	var wet0 := w.mask.wet_at(Vector2(0.3, 0.3))
+	Weather.rain_now = 1.0
+	Weather.rain_hint_shown = false
+	w._rain_exposed = 1
+	w._rain_tick(2.0)
+	_check(w.mask.wet_at(Vector2(0.3, 0.3)) > maxf(wet0, 0.3), "déšť namočí sklo (%.2f)" % w.mask.wet_at(Vector2(0.3, 0.3)))
+	_check(Weather.rain_hint_shown, "při prvním dešti na okně přijde tip")
+	# dočistit okno skoro do konce, déšť pak přidá skvrnky
+	w.mask.clear_all()
+	w.mask.current_total = 0.0
+	w.mask.rain(0.4, 20)
+	var c1 := w.mask.cleanliness()
+	_check(c1 < 1.0 and c1 > 0.9, "kapky deště nechají na skle skvrnky k doleštění (%.3f)" % c1)
+	Weather.rain_now = 0.0
+	_check(c0 >= 0.0, "okno po dešti zůstává funkční")
+	w.reset_state()
+
+	# režim Perfekcionista
+	var before := GameState.complete_threshold()
+	var mult0 := GameState.reward_multiplier()
+	Settings.perfectionist = true
+	_check(is_equal_approx(GameState.complete_threshold(), GameState.PERFECTIONIST_THRESHOLD), "Perfekcionista: okno je hotové až na 99,5 %")
+	_check(GameState.reward_multiplier() > mult0 * 1.1, "Perfekcionista: zakázky platí víc")
+	var wp := WindowRegistry.find_window("novak_w5_pracovna")
+	wp.reset_state()
+	wp.activate()
+	wp.mask.clear_all()
+	wp.mask.rain(0.0, 30)
+	wp.mask.current_total = wp.mask.initial_total * 0.03
+	wp.finish_if_almost()
+	_check(not wp.completed, "Perfekcionista: rozdělané okno se samo nedočistí")
+	wp.finish_if_almost(true)
+	_check(wp.completed, "robot a dron okno dočistí i v režimu Perfekcionista")
+	Settings.perfectionist = false
+	_check(is_equal_approx(GameState.complete_threshold(), before), "bez režimu Perfekcionista platí běžný práh")
+	wp.reset_state()

@@ -41,6 +41,11 @@ func _ready() -> void:
 	cbs.button_pressed = Settings.seasons
 	cbs.toggled.connect(func(on: bool) -> void: Settings.seasons = on)
 	add_child(cbs)
+	var cbp := CheckBox.new()
+	cbp.text = "Režim Perfekcionista (okno musí být na 99,5 %, zakázky platí o 15 % víc)"
+	cbp.button_pressed = Settings.perfectionist
+	cbp.toggled.connect(func(on: bool) -> void: Settings.perfectionist = on)
+	add_child(cbp)
 	var cbu := CheckBox.new()
 	cbu.text = "Při spuštění hledat novou verzi hry"
 	cbu.button_pressed = Settings.check_updates

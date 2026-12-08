@@ -28,6 +28,8 @@ var _wet_timer := 0.0
 var _fade_tw: Tween
 var _sparkles: CPUParticles3D
 var _last_reported := -1.0
+var _rain_timer := 0.0
+var _rain_exposed := -1   ## -1 nezjištěno, 0 pod střechou, 1 pod širým nebem
 
 
 ## Zrcadlové sklo (mrakodrapy): 0 = průhledné, 1 = zrcadlo; mirror_tint = barva skla.
@@ -258,11 +260,36 @@ func _process(delta: float) -> void:
 		mask.update_drips(delta)
 		if before != mask.current_total:
 			_check_progress()
+	if Weather.rain_now > 0.35 and touched and not completed:
+		_rain_timer += delta
+		if _rain_timer >= 0.5:
+			_rain_tick(_rain_timer)
+			_rain_timer = 0.0
+	elif Weather.rain_now <= 0.0:
+		_rain_exposed = -1
 	_wet_timer += delta
 	if _wet_timer >= 0.1:
 		mask.update_wet(_wet_timer)
 		_wet_timer = 0.0
 	mask.flush()
+
+
+## Déšť na rozdělaném okně: sklo je pořád mokré (stačí míň přípravku), ale kapky
+## nechávají skvrnky, které je potřeba doleštit. Jen okna pod širým nebem.
+func _rain_tick(dt: float) -> void:
+	if _rain_exposed < 0:
+		var from := global_position + normal() * 0.6
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 40.0)
+		q.collision_mask = 1
+		_rain_exposed = 1 if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 0
+	if _rain_exposed == 0:
+		return
+	var spots := int(dt * 1.5 + randf())
+	mask.rain(0.4 * Weather.rain_now, spots)
+	if not Weather.rain_hint_shown:
+		Weather.rain_hint_shown = true
+		Events.toast("Prší: mokré sklo se myje snáz, stačí míň přípravku. Kapky ale nechávají skvrnky – na konci je dolešti.", "info")
+	_check_progress()
 
 
 func _check_progress() -> void:
@@ -279,7 +306,10 @@ func _check_progress() -> void:
 const FINISH_ON_LEAVE := 0.955
 
 
-func finish_if_almost() -> void:
+## Robot a dron (machine) dočišťují i v režimu Perfekcionista – ten platí jen pro ruční mytí.
+func finish_if_almost(machine: bool = false) -> void:
+	if Settings.perfectionist and not machine:
+		return
 	if not completed and mask != null and cleanliness() >= minf(FINISH_ON_LEAVE, GameState.complete_threshold()):
 		_complete()
 

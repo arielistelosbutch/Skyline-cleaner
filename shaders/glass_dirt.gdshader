@@ -29,6 +29,10 @@ global uniform float night_amount;
 global uniform float rain_glass;
 global uniform float frost_glass;
 
+float use_mask_f() {
+	return use_mask ? 1.0 : 0.0;
+}
+
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -217,18 +221,31 @@ void fragment() {
 	float edge_d = min(ed.x, ed.y);
 	float frost = frost_glass * (1.0 - smoothstep(0.02, 0.09 + fbm(wp * 14.0) * 0.12, edge_d)) * mix(0.8, mix(0.6, 1.0, vnoise(wp * 120.0)), aa_keep(wp, 120.0));
 
+	// Etapa 8: pěna z čerstvého nástřiku – bublinky, které s osycháním mizí
+	vec2 fb = cells(wp * 34.0 + vec2(0.0, TIME * 0.01));
+	vec2 fb2 = cells(wp * 71.0 + 13.0);
+	float bubble = max((1.0 - smoothstep(0.18, 0.42, fb.x)) * (0.55 + 0.45 * smoothstep(0.08, 0.2, fb.x)),
+			(1.0 - smoothstep(0.15, 0.35, fb2.x)) * 0.7);
+	float foam = smoothstep(0.45, 0.85, wet) * mix(0.7, bubble, aa_keep(wp, 71.0)) * use_mask_f();
+	// duhový film na mokrém čistém skle (tenká vrstva vody a saponátu)
+	float film = smoothstep(0.04, 0.25, wet) * (1.0 - smoothstep(0.55, 0.85, wet)) * clean;
+	float hue = fbm(wp * 3.0 + TIME * 0.02) * 1.6 + (1.0 - ndv) * 1.2;
+	vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (hue + vec3(0.0, 0.33, 0.67)));
+
 	vec3 glass_col = mix(glass_tint * 0.32, mirror_tint * 0.75, mirror);
 	ALBEDO = mix(glass_col, dcol, a_dust) + vec3(0.22, 0.32, 0.38) * wet_v * 0.45 * clean + vec3(0.5, 0.6, 0.65) * wet_edge * 0.35;
 	ALBEDO = mix(ALBEDO, vec3(0.88, 0.93, 0.98), frost * 0.85);
+	ALBEDO = mix(ALBEDO, vec3(0.97, 0.98, 1.0), foam * 0.8);
 	// čisté sklo víc odráží oblohu (silnější Fresnel)
 	float clear_a = mix(0.12 + fres * 0.75, 0.9 + fres * 0.1, mirror);
-	ALPHA = clamp(mix(clear_a, 1.0, a_dust) + wet_v * 0.2 + wet_edge * 0.2 + droplet * 0.25 + frost * 0.7, 0.0, 1.0);
+	ALPHA = clamp(mix(clear_a, 1.0, a_dust) + wet_v * 0.2 + wet_edge * 0.2 + droplet * 0.25 + frost * 0.7 + foam * 0.55, 0.0, 1.0);
 	ROUGHNESS = mix(mix(0.03, 0.88, a_dust), 0.22, kw.y * cover) * mix(1.0, 0.4, wet);
 	SPECULAR = mix(0.85, 0.3, a_dust);
 	// čisté zrcadlové sklo odráží nebe a okolní budovy, špína odlesk tlumí
 	METALLIC = max(mirror * 0.92, 0.18) * clean;
 
 	vec3 em = vec3(0.92, 0.97, 1.0) * sheen * clean * 0.07 + vec3(1.0) * droplet * 0.22 + vec3(0.75, 0.9, 1.0) * (wet_v * 0.05 + wet_edge * 0.1);
+	em += rainbow * film * 0.06 + vec3(0.9, 0.95, 1.0) * foam * 0.05;
 	if (glint > -0.5) {
 		float g = exp(-pow((diag - (glint * 1.7 - 0.35)) * 7.0, 2.0));
 		em += vec3(1.0, 0.98, 0.9) * g * 0.85;
@@ -236,8 +253,20 @@ void fragment() {
 	// v noci se v části oken svítí (teplé světlo zevnitř), špína ho tlumí
 	if (night_amount > 0.01) {
 		float lit = step(0.42, hash(NODE_POSITION_WORLD.xz * 0.37 + NODE_POSITION_WORLD.y));
-		vec3 warm = mix(vec3(1.0, 0.72, 0.4), vec3(1.0, 0.85, 0.62), hash(NODE_POSITION_WORLD.zx));
-		em += warm * lit * night_amount * 0.9 * (1.0 - a_dust * 0.45) * (1.0 - mirror * 0.4);
+		// každé okno má jiné světlo: teplá lampa, studená zářivka, blikající televize, barevná lampička
+		float pick = hash(NODE_POSITION_WORLD.zx);
+		vec3 warm = mix(vec3(1.0, 0.72, 0.4), vec3(1.0, 0.85, 0.62), fract(pick * 7.3));
+		if (pick > 0.62 && pick < 0.75) {
+			warm = vec3(0.85, 0.92, 1.0);
+		} else if (pick >= 0.75 && pick < 0.86) {
+			float tv = 0.55 + 0.25 * sin(TIME * 3.1 + pick * 50.0) + 0.2 * sin(TIME * 7.7 + pick * 20.0);
+			warm = vec3(0.45, 0.6, 1.0) * tv;
+		} else if (pick >= 0.86) {
+			warm = mix(vec3(1.0, 0.5, 0.55), vec3(0.75, 0.55, 1.0), fract(pick * 13.0));
+		}
+		// vnitřní světlo slábne k okrajům okna (lampa uvnitř, ne svítící plocha)
+		float pool = 1.0 - 0.35 * length((UV - vec2(0.5, 0.42)) * vec2(1.3, 1.0));
+		em += warm * lit * night_amount * 0.9 * pool * (1.0 - a_dust * 0.45) * (1.0 - mirror * 0.4);
 	}
 	EMISSION = em;
 }

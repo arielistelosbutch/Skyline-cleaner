@@ -24,6 +24,7 @@ var WH := 2.7
 var RH := 1.6
 ## Sloupce otvorů na každé straně (pro automatické místnosti v interiéru).
 var _side_groups := {}
+var _eaves := []   # [Vector3 a, Vector3 b] – okapy / horní hrana atiky (výzdoba)
 
 
 static func build(parent: Node, s: Dictionary) -> Node3D:
@@ -78,8 +79,13 @@ func _build(parent: Node, s: Dictionary) -> Node3D:
 			var sx := _side_xf(str(o.get("side", "front")))
 			var p: Vector3 = root.transform * (sx * Vector3(float(o.get("u", 0.0)), 0.0, 0.0))
 			var n: Vector3 = (root.transform.basis * (sx.basis * Vector3(0, 0, 1))).normalized()
-			doors.append({"pos": Vector3(p.x, 0.0, p.z), "normal": n, "width": float(o.get("width", 1.0))})
+			doors.append({"pos": Vector3(p.x, 0.0, p.z), "normal": n, "width": float(o.get("width", 1.0)), "fh": FH, "height": float(o.get("height", 2.1))})
 	root.set_meta("doors", doors)
+	# pro sezónní výzdobu (Decorations): okapy střechy v lokálních souřadnicích domu
+	root.set_meta("eaves", _eaves)
+	root.set_meta("flat_roof", s.get("roof", "gable") == "flat")
+	root.set_meta("lived_in", s.get("interior", false) and s.get("decor", true))
+	root.add_to_group("houses")
 
 	var mi := MeshInstance3D.new()
 	mi.name = "Body"
@@ -345,7 +351,9 @@ func _roof() -> void:
 			var p := a.lerp(b, t) + nrm * (th + 0.012)
 			mb.add_box(Vector3(W + ov * 2.0, 0.035, 0.08), p, roof_c.darkened(0.12), basis, 0.04)
 		# okap
-		mb.add_box(Vector3(W + ov * 2.0 + 0.02, 0.1, 0.1), a + nrm * 0.02 - d * 0.03 + Vector3(0, -0.04, 0), trim.darkened(0.1), Basis.IDENTITY, 0.02)
+		var gut := a + nrm * 0.02 - d * 0.03 + Vector3(0, -0.04, 0)
+		mb.add_box(Vector3(W + ov * 2.0 + 0.02, 0.1, 0.1), gut, trim.darkened(0.1), Basis.IDENTITY, 0.02)
+		_eaves.append([Vector3(-W * 0.5 - ov, gut.y - 0.07, gut.z + e * 0.06), Vector3(W * 0.5 + ov, gut.y - 0.07, gut.z + e * 0.06)])
 	mb.add_box(Vector3(W + ov * 2.0 + 0.05, 0.14, 0.24), Vector3(0, top + RH + th * 0.7, 0), roof_c.darkened(0.2), Basis.IDENTITY, 0.02)
 	# štítová lišta
 	for side: float in [-1.0, 1.0]:
@@ -375,6 +383,8 @@ func _flat_roof() -> void:
 	mb.add_box(Vector3(W + 0.12, 0.06, 0.3), Vector3(0, top + th + ph + 0.03, -D * 0.5 + 0.1), cap_c)
 	mb.add_box(Vector3(0.3, 0.06, D), Vector3(W * 0.5 - 0.1, top + th + ph + 0.03, 0), cap_c)
 	mb.add_box(Vector3(0.3, 0.06, D), Vector3(-W * 0.5 + 0.1, top + th + ph + 0.03, 0), cap_c)
+	for e: float in [-1.0, 1.0]:
+		_eaves.append([Vector3(-W * 0.5, top + th + ph - 0.06, e * (D * 0.5 + 0.03)), Vector3(W * 0.5, top + th + ph - 0.06, e * (D * 0.5 + 0.03))])
 
 
 func _chimney() -> void:
@@ -396,6 +406,12 @@ func _interior() -> void:
 	mb.add_box(Vector3(W - 2 * T, 0.04, D - 2 * T), Vector3(0, FH + WH - 0.02, 0), in_c.lightened(0.05))
 	if spec.has("styles"):
 		_auto_interior(floor_c, in_c)
+	elif spec.get("decor", true):
+		var drng := RandomNumberGenerator.new()
+		drng.seed = int(spec.get("seed", 7)) * 17 + 3
+		for o in spec.get("openings", []):
+			if o.get("type", "window") == "window":
+				_window_dressing(_side_xf(str(o.get("side", "front"))), "house", o, drng)
 	for f in spec.get("furniture", []):
 		var color: Color = f.get("color", Color(0.6, 0.5, 0.4))
 		var kind: String = f.get("kind", "box")
@@ -650,6 +666,8 @@ func _auto_interior(floor_c: Color, in_c: Color) -> void:
 					var uc: float = o["u"]
 					_sbox(sx, Vector3(0.36, 0.05, 0.36), Vector3(uc, base + h - 0.05, -T - depth * 0.5), Color(0.98, 0.96, 0.88))
 					_furnish(sx, style, uc, float(o["width"]), ra, rb, base, h, depth, rng, room_door[gi])
+					if spec.get("decor", true):
+						_window_dressing(sx, style, o, rng)
 					if o.has("id"):
 						rooms[str(o["id"])] = style
 			# stěna řady do chodby s dveřmi
@@ -898,6 +916,69 @@ func _plant(sx: Transform3D, u: float, base: float, z: float, s: float = 1.0) ->
 func _picture(sx: Transform3D, u: float, v: float, z: float, rng: RandomNumberGenerator) -> void:
 	_sbox(sx, Vector3(0.7, 0.5, 0.03), Vector3(u, v, z), Color(0.35, 0.25, 0.18))
 	_sbox(sx, Vector3(0.6, 0.4, 0.01), Vector3(u, v, z + 0.02), Color.from_hsv(rng.randf(), 0.35, 0.85), false)
+
+
+const DRESSED_STYLES := ["house", "flat", "villa", "villa_up", "hotel", "study_small", "office"]
+const CAT_COLORS := [Color(0.92, 0.55, 0.2), Color(0.35, 0.35, 0.37), Color(0.12, 0.12, 0.13), Color(0.95, 0.93, 0.9), Color(0.6, 0.45, 0.32)]
+
+## Etapa 8: za oknem obydleného pokoje záclony stažené k bokům, vnitřní parapet
+## a na něm květina, knížky, svíčka – a občas spící kočka.
+func _window_dressing(sx: Transform3D, style: String, o: Dictionary, rng: RandomNumberGenerator) -> void:
+	if not DRESSED_STYLES.has(style):
+		return
+	var w: float = o["width"]
+	var uc: float = o["u"]
+	var v0: float = o.get("sill", 0.9)
+	var v1: float = v0 + float(o["height"])
+	if v0 < 0.3 or w < 0.6:
+		return
+	var u0 := uc - w * 0.5
+	var u1 := uc + w * 0.5
+	var office := style == "office"
+	# vnitřní parapet
+	_sbox(sx, Vector3(w + 0.1, 0.04, 0.2), Vector3(uc, v0 - 0.0, -T - 0.09), Color(0.96, 0.95, 0.92))
+	# záclony stažené k bokům a garnýž (v kanceláři ne)
+	if not office and rng.randf() < 0.8:
+		var cc := Color.from_hsv(rng.randf(), rng.randf_range(0.15, 0.45), rng.randf_range(0.7, 0.95))
+		_sbox(sx, Vector3(w + 0.5, 0.03, 0.03), Vector3(uc, v1 + 0.08, -T - 0.12), Color(0.4, 0.3, 0.22))
+		for e: float in [-1.0, 1.0]:
+			var cu := (u0 - 0.1) if e < 0.0 else (u1 + 0.1)
+			var ch := v1 + 0.06 - (v0 - 0.25)
+			for f in 3:
+				_sbox(sx, Vector3(0.1, ch, 0.05), Vector3(cu + e * (f - 1) * 0.07, v0 - 0.25 + ch * 0.5, -T - 0.14 - f * 0.012), cc.darkened(f * 0.07))
+	# věci na parapetu
+	var slots := int(w / 0.45)
+	for k in slots:
+		var su := u0 + 0.25 + (w - 0.5) * (float(k) + 0.5) / slots
+		var top := v0 + 0.02
+		var z := -T - 0.1
+		var r := rng.randf()
+		if r < 0.38:
+			# květina v květináči (pokojová / kvetoucí)
+			_prim(sx, "cyl10", Vector3(0.16, 0.15, 0.16), Vector3(su, top + 0.075, z), Color(0.78, 0.45, 0.32).darkened(rng.randf() * 0.2))
+			if rng.randf() < 0.5:
+				_prim(sx, "sphere", Vector3(0.28, 0.3, 0.24), Vector3(su, top + 0.28, z), Color(0.25, 0.52, 0.28))
+			else:
+				_prim(sx, "sphere", Vector3(0.22, 0.18, 0.2), Vector3(su, top + 0.22, z), Color(0.3, 0.55, 0.28))
+				var fc := Color.from_hsv(rng.randf(), 0.6, 0.95)
+				for q in 4:
+					_prim(sx, "sphere", Vector3.ONE * 0.06, Vector3(su + rng.randf_range(-0.07, 0.07), top + 0.3 + rng.randf() * 0.04, z + rng.randf_range(-0.05, 0.05)), fc)
+		elif r < 0.5 and not office:
+			# spící kočka (stočená do klubíčka)
+			var cat: Color = CAT_COLORS[rng.randi() % CAT_COLORS.size()]
+			_prim(sx, "sphere", Vector3(0.34, 0.15, 0.2), Vector3(su, top + 0.075, z), cat)
+			_prim(sx, "sphere", Vector3(0.14, 0.12, 0.13), Vector3(su + 0.14, top + 0.1, z + 0.02), cat)
+			for e: float in [-1.0, 1.0]:
+				_prim(sx, "cone7", Vector3(0.04, 0.06, 0.04), Vector3(su + 0.15, top + 0.18, z + 0.02 + e * 0.04), cat.darkened(0.1))
+			_prim(sx, "sphere", Vector3(0.24, 0.05, 0.06), Vector3(su - 0.02, top + 0.03, z + 0.1), cat.darkened(0.08))
+		elif r < 0.62:
+			# komínek knížek
+			for q in 3:
+				_sbox(sx, Vector3(rng.randf_range(0.18, 0.24), 0.04, 0.15), Vector3(su, top + 0.02 + q * 0.042, z), Color.from_hsv(rng.randf(), 0.45, 0.7))
+		elif r < 0.7 and not office:
+			# svíčka / lucerna
+			_prim(sx, "cyl10", Vector3(0.07, 0.12, 0.07), Vector3(su, top + 0.06, z), Color(0.97, 0.94, 0.86))
+			_prim(sx, "sphere", Vector3(0.03, 0.05, 0.03), Vector3(su, top + 0.15, z), Color(1.0, 0.75, 0.3))
 
 
 ## Nábytek za oknem podle stylu místnosti.

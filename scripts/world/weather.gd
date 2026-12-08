@@ -22,6 +22,9 @@ var atmosphere: Atmosphere
 var snowing := false
 ## Mokrá okna po dešti (stékající kapky na skle, pomalu osychají).
 var glass_rain := 0.0
+## Etapa 8: síla deště pro okna (0 když neprší nebo sněží) a jestli už hráč dostal tip.
+static var rain_now := 0.0
+static var rain_hint_shown := false
 var _rain_mesh: Mesh
 var _snow_mesh: Mesh
 
@@ -106,6 +109,7 @@ func is_storm() -> bool:
 ## Spustí bouřku hned (test, ladění).
 func start_storm() -> void:
 	storm_left = STORM_LEN
+	rain_hint_shown = false
 	_thunder_timer = _rng.randf_range(6.0, 12.0)
 	_set_snow(atmosphere != null and atmosphere.winter > 0.5)
 	if snowing:
@@ -139,6 +143,7 @@ func _process(delta: float) -> void:
 			start_storm()
 	var target := 1.0 if storm_left > RAMP * 0.5 else 0.0
 	intensity = move_toward(intensity, target, delta / RAMP)
+	rain_now = 0.0 if snowing else intensity
 	_apply(delta)
 	# déšť kolem kamery, pod střechou ne
 	var cam := get_viewport().get_camera_3d()

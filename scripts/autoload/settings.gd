@@ -23,6 +23,9 @@ var render_scale := 1.0
 var fullscreen := false
 ## Při spuštění se podívat na GitHub, jestli nevyšla nová verze.
 var check_updates := true
+## Etapa 8: volitelný režim Perfekcionista – okno je hotové až na 99,5 %, nic se
+## nedočistí samo, ale zakázky platí o 15 % víc.
+var perfectionist := false
 
 const AA_NAMES := ["Vypnuto", "Rychlé (FXAA)", "MSAA 2×", "MSAA 4×"]
 
@@ -49,6 +52,7 @@ func load_settings() -> void:
 	render_scale = clampf(float(cf.get_value("video", "render_scale", render_scale)), 0.5, 1.0)
 	fullscreen = bool(cf.get_value("video", "fullscreen", fullscreen))
 	check_updates = bool(cf.get_value("game", "check_updates", check_updates))
+	perfectionist = bool(cf.get_value("game", "perfectionist", perfectionist))
 
 
 func save_settings() -> void:
@@ -66,6 +70,7 @@ func save_settings() -> void:
 	cf.set_value("video", "render_scale", render_scale)
 	cf.set_value("video", "fullscreen", fullscreen)
 	cf.set_value("game", "check_updates", check_updates)
+	cf.set_value("game", "perfectionist", perfectionist)
 	cf.save(PATH)
 
 
