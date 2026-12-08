@@ -5320,6 +5320,9 @@ func _shots_vd(player: Player) -> void:
 		["film_hala", o + Vector3(1.3, 2.2, -19.5), o + Vector3(-0.8, 2.6, -23.8)],
 		["film_jidelna", o + Vector3(1.9, 2.1, -19.6), o + Vector3(6.2, 1.5, -23.6)],
 		["film_pracovna", o + Vector3(-8.3, 2.1, -20.1), o + Vector3(-11.8, 1.4, -25.5)],
+		["kuchyn", h + Vector3(-0.85, 1.8, -13.2), h + Vector3(-0.85, 1.4, -5.0)],
+		["kuchyn_blizko", h + Vector3(-0.85, 1.75, -10.6), h + Vector3(-0.85, 1.3, -5.0)],
+		["vchod_hala", h + Vector3(-0.2, 2.0, 6.2), h + Vector3(-1.0, 1.9, 1.5)],
 		["sklep", h + Vector3(-5.0, 2.4, -14.4), h + Vector3(-5.0, -1.4, -9.8)],
 		["sklep_bok", h + Vector3(-7.6, 1.9, -12.8), h + Vector3(-4.6, -0.6, -10.6)],
 		["domek_na_strome", h + Vector3(1.0, 3.0, -21.0), h + Vector3(6.5, 4.5, -14.0)],
@@ -5342,7 +5345,7 @@ func _shots_vd(player: Player) -> void:
 	for night in [false, true]:
 		GameState.clock = 21.0 if night else 11.0
 		for v in views:
-			if night and not str(v[0]) in ["pruceli", "sikmo", "obyvak", "hala", "jidelna", "portikus", "film_obyvak", "film_hala", "film_jidelna"]:
+			if night and not str(v[0]) in ["pruceli", "sikmo", "obyvak", "hala", "jidelna", "portikus", "film_obyvak", "film_hala", "film_jidelna", "kuchyn", "vchod_hala"]:
 				continue
 			if not want.call(str(v[0])):
 				continue

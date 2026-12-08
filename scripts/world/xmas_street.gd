@@ -256,7 +256,9 @@ func _villa() -> void:
 	for u: float in [-5.5, -2.9, 2.9, 5.5]:
 		ops.append({"side": "front", "u": u, "width": 1.1, "height": 2.15, "sill": 0.35, "id": "vd_w%d" % k, "shutters": true, "shutter_color": SHUTTER})
 		k += 1
-	ops.append({"side": "front", "type": "door", "u": 0.0, "width": 1.3, "height": 2.55, "sill": 0.0, "color": Color(0.07, 0.07, 0.08)})
+	# vchod: otvor s vlastními dveřmi a prosklenými bočními světlíky (_entrance), ať je
+	# z ulice vidět hala se schodištěm a červeným kobercem
+	ops.append({"side": "front", "type": "opening", "u": 0.0, "width": 2.0, "height": 2.55, "sill": 0.0})
 	# zadní stěna: přízemí z velké části zakrývá cihlová přístavba (kuchyně), okna
 	# dole jen mimo ni (u je na zadní stěně zrcadlené: u = −x)
 	for u: float in [-5.0, -1.6]:
@@ -303,6 +305,7 @@ func _villa() -> void:
 		_chimney(HOUSE + Vector3(x, 0, -1.2), top, top + 5.0)
 	_col_box(Vector3(MAIN_W, 3.0, MAIN_D), Transform3D(Basis.IDENTITY, HOUSE + Vector3(0, top + 1.2, 0)))
 	_portico()
+	_entrance()
 	# svody okapů
 	for x: float in [-MAIN_W * 0.5 - 0.1, MAIN_W * 0.5 + 0.1]:
 		_b.add_box(Vector3(0.1, top, 0.1), HOUSE + Vector3(x, top * 0.5, MAIN_D * 0.5 + 0.08), TRIM.darkened(0.08))
@@ -314,6 +317,35 @@ func _villa() -> void:
 		var wy := FH + float(o["sill"]) + float(o["height"]) * 0.8
 		_wreath(HOUSE + Vector3(float(o["u"]), wy, MAIN_D * 0.5 - 0.24), 0.19)
 	WorldMap.add_rect(Rect2(ORIGIN.x - 12.6, ORIGIN.z + hz - 5.0, 25.2, 10.0), Color(0.7, 0.4, 0.35), "Vila")
+
+
+## Černé vchodové dveře a po stranách úzká prosklená okénka s příčkami.
+func _entrance() -> void:
+	var z := HOUSE.z + MAIN_D * 0.5 - 0.1
+	var y0 := FH
+	var h := 2.55
+	var black := Color(0.07, 0.07, 0.08)
+	# dveře
+	_b.add_box(Vector3(1.1, h, 0.06), Vector3(HOUSE.x, y0 + h * 0.5, z), black)
+	for k in 2:
+		_b.add_box(Vector3(0.7, h * 0.3, 0.02), Vector3(HOUSE.x, y0 + h * (0.28 + k * 0.4), z + 0.04), black.lightened(0.08), Basis.IDENTITY, 0.0)
+	_b.add_box(Vector3(0.1, 0.03, 0.05), Vector3(HOUSE.x + 0.4, y0 + 1.05, z + 0.06), Color(0.85, 0.72, 0.35), Basis.IDENTITY, 0.0)
+	_col_box(Vector3(2.0, h, 0.1), Transform3D(Basis.IDENTITY, Vector3(HOUSE.x, y0 + h * 0.5, z)))
+	# rámy a sklo bočních okének
+	var gm := MeshBuilder.new(2440)
+	for s: float in [-1.0, 1.0]:
+		var cx := HOUSE.x + s * 0.775
+		_b.add_box(Vector3(0.06, h, 0.1), Vector3(HOUSE.x + s * 0.58, y0 + h * 0.5, z), TRIM)
+		_b.add_box(Vector3(0.06, h, 0.1), Vector3(HOUSE.x + s * 0.97, y0 + h * 0.5, z), TRIM)
+		_b.add_box(Vector3(0.45, 0.5, 0.1), Vector3(cx, y0 + 0.25, z), TRIM)
+		_b.add_box(Vector3(0.45, 0.06, 0.1), Vector3(cx, y0 + h - 0.03, z), TRIM)
+		for k in 4:
+			_b.add_box(Vector3(0.34, 0.025, 0.05), Vector3(cx, y0 + 0.5 + (k + 1) * (h - 0.56) / 5.0, z + 0.02), TRIM, Basis.IDENTITY, 0.0)
+		gm.add_box(Vector3(0.34, h - 0.56, 0.02), Vector3(cx, y0 + 0.5 + (h - 0.56) * 0.5, z), Color.WHITE, Basis.IDENTITY, 0.0)
+	var gi := MeshInstance3D.new()
+	gi.name = "EntranceGlass"
+	gi.mesh = gm.commit(Mats.glass_static())
+	add_child(gi)
 
 
 func _wing_c(side: float) -> Vector3:
@@ -390,20 +422,61 @@ func _bar(b: MeshBuilder, from: Vector3, to: Vector3, r: float, c: Color) -> voi
 
 
 ## Vikýř na předním svahu: bílé čelo s oknem a malá sedlová stříška.
+## Vikýř s podkrovním pokojíčkem za sklem (postel s kostkovanou dekou, lampička,
+## vlaječka, polička s hračkami). Vikýř je dutý: boky, strop a zadní stěna.
 func _dormer(c: Vector3, y: float) -> void:
 	var front_z := c.z + MAIN_D * 0.5 - 1.3
 	var base := y + 3.6 * (1.3 + 0.55) / (MAIN_D * 0.5 + 0.55) - 0.3
 	var w := 1.7
 	var hgt := 1.5
-	_b.add_box(Vector3(w, hgt, 2.2), Vector3(c.x, base + hgt * 0.5, front_z - 1.1), TRIM)
-	# okno
-	_b.add_box(Vector3(0.8, 0.95, 0.04), Vector3(c.x, base + 0.75, front_z + 0.01), Color(0.25, 0.3, 0.36), Basis.IDENTITY, 0.0)
-	_b.add_box(Vector3(0.04, 0.95, 0.05), Vector3(c.x, base + 0.75, front_z + 0.02), TRIM, Basis.IDENTITY, 0.0)
-	_b.add_box(Vector3(0.8, 0.04, 0.05), Vector3(c.x, base + 0.8, front_z + 0.02), TRIM, Basis.IDENTITY, 0.0)
-	_bulbs.add_box(Vector3(0.7, 0.4, 0.02), Vector3(c.x, base + 0.55, front_z - 0.03), Color(1.0, 0.8, 0.5), Basis.IDENTITY, 0.0)
+	var dep := 2.6
+	var t := 0.08
+	# boky, strop, podlaha a zadní stěna (dovnitř vidět oknem)
+	for sx: float in [-1.0, 1.0]:
+		_b.add_box(Vector3(t, hgt, dep), Vector3(c.x + sx * (w - t) * 0.5, base + hgt * 0.5, front_z - dep * 0.5), TRIM)
+	_b.add_box(Vector3(w, t, dep), Vector3(c.x, base + hgt - t * 0.5, front_z - dep * 0.5), TRIM)
+	_b.add_box(Vector3(w, t, dep), Vector3(c.x, base + t * 0.5, front_z - dep * 0.5), FLOOR)
+	_w.add_box(Vector3(w - 2 * t, hgt - 2 * t, 0.04), Vector3(c.x, base + hgt * 0.5, front_z - dep + 0.02), Color(0.86, 0.8, 0.68), Basis.IDENTITY, 0.0)
+	for sx: float in [-1.0, 1.0]:
+		_w.add_box(Vector3(0.02, hgt - 2 * t, dep - 0.1), Vector3(c.x + sx * (w * 0.5 - t - 0.01), base + hgt * 0.5, front_z - dep * 0.5), Color(0.86, 0.8, 0.68), Basis.IDENTITY, 0.0)
+	# pod okenní parapet zeď vikýře
+	_b.add_box(Vector3(w, 0.3, 0.08), Vector3(c.x, base + 0.15, front_z - 0.04), TRIM)
+	_b.add_box(Vector3(w, 0.2, 0.08), Vector3(c.x, base + hgt - 0.1, front_z - 0.04), TRIM)
+	for sx: float in [-1.0, 1.0]:
+		_b.add_box(Vector3(0.45, hgt, 0.08), Vector3(c.x + sx * (w * 0.5 - 0.225), base + hgt * 0.5, front_z - 0.04), TRIM)
+	# okno: rám s příčkami a sklo
+	_b.add_box(Vector3(0.04, 0.95, 0.05), Vector3(c.x, base + 0.77, front_z + 0.0), TRIM, Basis.IDENTITY, 0.0)
+	_b.add_box(Vector3(0.8, 0.04, 0.05), Vector3(c.x, base + 0.8, front_z + 0.0), TRIM, Basis.IDENTITY, 0.0)
+	var gm := MeshBuilder.new(2441 + int(c.x))
+	gm.add_box(Vector3(0.8, 0.95, 0.02), Vector3(c.x, base + 0.77, front_z - 0.02), Color.WHITE, Basis.IDENTITY, 0.0)
+	var gi := MeshInstance3D.new()
+	gi.mesh = gm.commit(Mats.glass_static())
+	add_child(gi)
+	# pokojíček: postel s kostkovanou dekou, polštář, lampička, vlaječka, polička
+	var fy := base + t
+	var bc := Vector3(c.x - 0.25, fy, front_z - 1.6)
+	_i.add_box(Vector3(1.0, 0.35, 1.7), bc + Vector3(0, 0.17, 0), WOOD, Basis.IDENTITY, 0.0)
+	for k in 4:
+		for j in 6:
+			var cc := XMAS_RED if (k + j) % 2 == 0 else XMAS_GREEN
+			_i.add_box(Vector3(0.25, 0.06, 0.28), bc + Vector3(-0.375 + k * 0.25, 0.38, -0.7 + j * 0.28), cc, Basis.IDENTITY, 0.0)
+	_i.add_box(Vector3(0.6, 0.12, 0.3), bc + Vector3(0, 0.45, -0.7), Color(0.97, 0.97, 0.95), Basis.IDENTITY, 0.0)
+	_i.add_box(Vector3(0.6, 0.04, 0.3), Vector3(c.x + 0.5, fy + 0.9, front_z - dep + 0.2), WOOD, Basis.IDENTITY, 0.0)
+	for k in 3:
+		_i.add_box(Vector3(0.12, 0.16, 0.1), Vector3(c.x + 0.32 + k * 0.17, fy + 1.0, front_z - dep + 0.2), [Color(0.95, 0.75, 0.2), Color(0.3, 0.5, 0.85), XMAS_RED][k], Basis.IDENTITY, 0.0)
+	_i.add_tri(Vector3(c.x - 0.6, fy + 1.15, front_z - dep + 0.05), Vector3(c.x + 0.2, fy + 1.15, front_z - dep + 0.05), Vector3(c.x - 0.6, fy + 0.85, front_z - dep + 0.05), Color(0.2, 0.4, 0.8), Vector3(0, 0, 1))
+	_i.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.04, 0.4, 0.04)), Vector3(c.x + 0.55, fy + 0.2, front_z - 0.7)), Color(0.8, 0.65, 0.3), 0.0)
+	_bulbs.add("cone7", Transform3D(Basis.from_scale(Vector3(0.25, 0.2, 0.25)), Vector3(c.x + 0.55, fy + 0.48, front_z - 0.7)), Color(1.0, 0.85, 0.55), 0.0)
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(c.x, fy + 0.9, front_z - 1.2)
+	ol.light_color = Color(1.0, 0.8, 0.55)
+	ol.omni_range = 2.5
+	ol.visible = false
+	add_child(ol)
+	_room_lights.append(ol)
 	# štít a stříška
-	var rb := Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(2.4, 0.8, w + 0.3))
-	_b.add("prism", Transform3D(rb, Vector3(c.x, base + hgt + 0.4, front_z - 1.0)), ROOF, 0.0)
+	var rb := Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(dep + 0.2, 0.8, w + 0.3))
+	_b.add("prism", Transform3D(rb, Vector3(c.x, base + hgt + 0.4, front_z - dep * 0.5 + 0.1)), ROOF, 0.0)
 	_b.add_box(Vector3(w + 0.1, 0.1, 0.08), Vector3(c.x, base + hgt + 0.02, front_z + 0.02), TRIM, Basis.IDENTITY, 0.0)
 
 
@@ -896,7 +969,20 @@ func _backyard() -> void:
 	var ez := bz - ed * 0.5 + 0.05
 	var ec := Vector3((ex0 + ex1) * 0.5, 0, ez)
 	var ext := MeshBuilder.new(2431)
-	ext.add_box(Vector3(ex1 - ex0, eh, ed), ec + Vector3(0, eh * 0.5, 0), BRICK)
+	# duté zdi (kuchyň uvnitř je vidět velkým oknem): boky, zadní stěna s otvorem
+	var wt := 0.22
+	var fz0 := bz - ed + 0.05
+	var kw0 := -2.0   # okno kuchyně x
+	var kw1 := 0.3
+	var ky0 := 1.0
+	var ky1 := 2.35
+	for sx: float in [ex0 + wt * 0.5, ex1 - wt * 0.5]:
+		ext.add_box(Vector3(wt, eh, ed), Vector3(sx, eh * 0.5, ez), BRICK)
+	var bzc := fz0 + wt * 0.5
+	ext.add_box(Vector3(kw0 - ex0, eh, wt), Vector3((ex0 + kw0) * 0.5, eh * 0.5, bzc), BRICK)
+	ext.add_box(Vector3(ex1 - kw1, eh, wt), Vector3((ex1 + kw1) * 0.5, eh * 0.5, bzc), BRICK)
+	ext.add_box(Vector3(kw1 - kw0, ky0, wt), Vector3((kw0 + kw1) * 0.5, ky0 * 0.5, bzc), BRICK)
+	ext.add_box(Vector3(kw1 - kw0, eh - ky1, wt), Vector3((kw0 + kw1) * 0.5, (eh + ky1) * 0.5, bzc), BRICK)
 	var em := MeshInstance3D.new()
 	em.name = "Pristavba"
 	em.mesh = ext.commit(brick_mat())
@@ -934,13 +1020,20 @@ func _backyard() -> void:
 	lamp.visible = false
 	add_child(lamp)
 	_room_lights.append(lamp)
-	# okno s bílým rámem a záclonkami (vlevo od dveří při pohledu ze zahrady)
-	var wx := -0.9
-	_b.add_box(Vector3(1.5, 1.2, 0.1), Vector3(wx, 1.75, fz - 0.02), white)
-	for sx: float in [-1.0, 1.0]:
-		_b.add_box(Vector3(0.62, 1.0, 0.02), Vector3(wx + sx * 0.33, 1.75, fz - 0.08), Color(0.95, 0.93, 0.88), Basis.IDENTITY, 0.0)
-	_b.add_box(Vector3(0.05, 1.05, 0.03), Vector3(wx, 1.75, fz - 0.09), white, Basis.IDENTITY, 0.0)
-	_b.add_box(Vector3(1.6, 0.06, 0.18), Vector3(wx, 1.13, fz - 0.08), white)
+	# velké okno kuchyně s bílým rámem (sklo, příčky), uvnitř červené záclonky
+	var gmk := MeshBuilder.new(2442)
+	gmk.add_box(Vector3(kw1 - kw0, ky1 - ky0, 0.02), Vector3((kw0 + kw1) * 0.5, (ky0 + ky1) * 0.5, fz - 0.06), Color.WHITE, Basis.IDENTITY, 0.0)
+	var gki := MeshInstance3D.new()
+	gki.mesh = gmk.commit(Mats.glass_static())
+	add_child(gki)
+	var kcx := (kw0 + kw1) * 0.5
+	_b.add_box(Vector3(kw1 - kw0 + 0.16, 0.08, 0.14), Vector3(kcx, ky1 + 0.04, fz - 0.06), white)
+	_b.add_box(Vector3(kw1 - kw0 + 0.2, 0.06, 0.22), Vector3(kcx, ky0 - 0.03, fz - 0.1), white)
+	for xx: float in [kw0 + 0.04, kcx, kw1 - 0.04]:
+		_b.add_box(Vector3(0.08, ky1 - ky0, 0.12), Vector3(xx, (ky0 + ky1) * 0.5, fz - 0.06), white)
+	_b.add_box(Vector3(kw1 - kw0, 0.04, 0.06), Vector3(kcx, (ky0 + ky1) * 0.5 + 0.15, fz - 0.06), white, Basis.IDENTITY, 0.0)
+	_col_box(Vector3(kw1 - kw0, ky1 - ky0, 0.1), Transform3D(Basis.IDENTITY, Vector3(kcx, (ky0 + ky1) * 0.5, fz - 0.06)))
+	_kitchen(ex0 + wt, ex1 - wt, bz, fz + wt, eh, kw0, kw1, ky0, ky1)
 	# úzké okénko u rohu hlavního domu
 	_b.add_box(Vector3(0.45, 1.1, 0.06), Vector3(ex0 - 0.6, 2.0, bz - 0.03), white)
 	_b.add_box(Vector3(0.33, 0.95, 0.02), Vector3(ex0 - 0.6, 2.0, bz - 0.07), Color(0.75, 0.82, 0.86), Basis.IDENTITY, 0.0)
@@ -1000,7 +1093,7 @@ func _backyard() -> void:
 		_b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.58, 0.95, 0.58)), tp + Vector3(0, 0.48, 0)), Color(0.14, 0.15, 0.16), 0.03)
 		_b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.64, 0.08, 0.64)), tp + Vector3(0, 0.99, 0)), Color(0.2, 0.21, 0.22), 0.0)
 	# keře u zdi
-	for p: Vector3 in [Vector3(-6.8, 0, fz - 0.6), Vector3(-1.8, 0, fz - 0.55), Vector3(0.3, 0, fz - 0.5), Vector3(ex0 - 1.6, 0, bz - 0.7)]:
+	for p: Vector3 in [Vector3(-6.8, 0, fz - 0.6), Vector3(0.75, 0, fz - 0.5), Vector3(ex0 - 1.6, 0, bz - 0.7)]:
 		_b.add("sphere", Transform3D(Basis.from_scale(Vector3(1.0, 1.3, 0.9)), p + Vector3(0, 0.6, 0)), Color(0.2, 0.36, 0.22), 0.08)
 	# cestička ze zahrady k zadním dveřím
 	_strip(_b, dx - 0.6, fz - 1.0, dx + 0.6, fz - 6.0, 0.02, Color(0.62, 0.64, 0.68))
@@ -1041,6 +1134,97 @@ func _backyard() -> void:
 		t.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * 1.1), p))
 	Nature.multimesh(self, Nature.tree_mesh(2), t, true, [], 0)
 	WorldMap.add_rect(Rect2(ORIGIN.x - 12.6, ORIGIN.z + yard_z, 25.2, bz - yard_z), Color(0.8, 0.85, 0.8), "Zahrada")
+
+
+## Kuchyň v přístavbě: tmavé třešňové skříňky, pulty a ostrůvek se zeleno-černými
+## kachličkami, zavěšené hrnce, červená konvice, šachovnicová dlažba, tapeta.
+## Divák se dívá od zahrady (−z) směrem k domu (+z).
+func _kitchen(x0: float, x1: float, zb: float, zf: float, h: float, kw0: float, kw1: float, ky0: float, ky1: float) -> void:
+	var cab := Color(0.32, 0.12, 0.08)
+	var tile_a := Color(0.08, 0.32, 0.2)
+	var tile_b := Color(0.05, 0.06, 0.06)
+	var fy := 0.3
+	# podlaha – šachovnice
+	var nx := int((x1 - x0) / 0.5)
+	var nz := int((zb - zf) / 0.5)
+	for i in nx:
+		for j in nz:
+			_i.add_box(Vector3(0.5, 0.04, 0.5), Vector3(x0 + 0.25 + i * 0.5, fy - 0.02, zf + 0.25 + j * 0.5), tile_b if (i + j) % 2 == 0 else Color(0.85, 0.82, 0.75), Basis.IDENTITY, 0.0)
+	_i.add_box(Vector3(x1 - x0, 0.05, zb - zf), Vector3((x0 + x1) * 0.5, h - 0.05, (zb + zf) * 0.5), Color(0.95, 0.93, 0.88), Basis.IDENTITY, 0.0)
+	# tapeta na stěnách (vzadu = stěna domu, boky)
+	var paper := Color(0.9, 0.84, 0.74)
+	_w.add_box(Vector3(x1 - x0, h - fy, 0.03), Vector3((x0 + x1) * 0.5, (h + fy) * 0.5, zb - 0.03), paper, Basis.IDENTITY, 0.0)
+	for sx: float in [x0 + 0.02, x1 - 0.02]:
+		_w.add_box(Vector3(0.03, h - fy, zb - zf), Vector3(sx, (h + fy) * 0.5, (zb + zf) * 0.5), paper, Basis.IDENTITY, 0.0)
+	# přední stěna jen kolem okna (jinak by tapeta zakryla výhled dovnitř)
+	_w.add_box(Vector3(kw0 - x0, h - fy, 0.03), Vector3((x0 + kw0) * 0.5, (h + fy) * 0.5, zf + 0.02), paper, Basis.IDENTITY, 0.0)
+	_w.add_box(Vector3(x1 - kw1, h - fy, 0.03), Vector3((x1 + kw1) * 0.5, (h + fy) * 0.5, zf + 0.02), paper, Basis.IDENTITY, 0.0)
+	# linka podél zadní stěny: spodní skříňky, kachlíkový pult, horní skříňky
+	var lz := zb - 0.32
+	_i.add_box(Vector3(x1 - x0 - 0.1, 0.86, 0.6), Vector3((x0 + x1) * 0.5, fy + 0.43, lz), cab, Basis.IDENTITY, 0.0)
+	var nt := int((x1 - x0 - 0.1) / 0.15)
+	for i in nt:
+		for j in 4:
+			_i.add_box(Vector3(0.145, 0.03, 0.145), Vector3(x0 + 0.12 + i * 0.15, fy + 0.875, lz - 0.23 + j * 0.15), tile_a if (i + j) % 2 == 0 else tile_b, Basis.IDENTITY, 0.0)
+	for i in int((x1 - x0) / 0.6):
+		var dx := x0 + 0.35 + i * 0.6
+		_i.add_box(Vector3(0.52, 0.7, 0.02), Vector3(dx, fy + 0.42, lz - 0.31), cab.lightened(0.08), Basis.IDENTITY, 0.0)
+		_i.add_box(Vector3(0.52, 0.7, 0.35), Vector3(dx, fy + 1.95, zb - 0.18), cab, Basis.IDENTITY, 0.0)
+		_i.add_box(Vector3(0.44, 0.6, 0.02), Vector3(dx, fy + 1.95, zb - 0.36), cab.lightened(0.1), Basis.IDENTITY, 0.0)
+		_i.add_box(Vector3(0.03, 0.1, 0.03), Vector3(dx + 0.2, fy + 0.65, lz - 0.33), Color(0.85, 0.72, 0.35), Basis.IDENTITY, 0.0)
+	# kachlíky za linkou (obklad)
+	for i in nt:
+		for j in 3:
+			_i.add_box(Vector3(0.145, 0.145, 0.02), Vector3(x0 + 0.12 + i * 0.15, fy + 1.0 + j * 0.15, zb - 0.05), tile_a if (i + j) % 2 == 1 else Color(0.92, 0.9, 0.84), Basis.IDENTITY, 0.0)
+	# sporák s červenou konvicí, lednice
+	var sx := (x0 + x1) * 0.5 + 0.4
+	_i.add_box(Vector3(0.7, 0.04, 0.55), Vector3(sx, fy + 0.9, lz), Color(0.12, 0.12, 0.13), Basis.IDENTITY, 0.0)
+	_i.add("sphere", Transform3D(Basis.from_scale(Vector3(0.25, 0.22, 0.25)), Vector3(sx - 0.15, fy + 1.03, lz)), Color(0.85, 0.08, 0.08), 0.0)
+	_i.add_box(Vector3(0.75, 1.9, 0.65), Vector3(x1 - 0.45, fy + 0.95, zb - 0.35), Color(0.18, 0.18, 0.2), Basis.IDENTITY, 0.0)
+	# ostrůvek s kachlíkovou deskou a barovými stoličkami
+	var ic := Vector3(kw0 + (kw1 - kw0) * 0.5, fy, (zb + zf) * 0.5 - 0.2)
+	_i.add_box(Vector3(1.8, 0.86, 0.8), ic + Vector3(0, 0.43, 0), cab, Basis.IDENTITY, 0.0)
+	for i in 12:
+		for j in 5:
+			_i.add_box(Vector3(0.145, 0.03, 0.155), ic + Vector3(-0.83 + i * 0.15, 0.875, -0.32 + j * 0.16), tile_a if (i + j) % 2 == 0 else tile_b, Basis.IDENTITY, 0.0)
+	for k in 3:
+		var sp := ic + Vector3(-0.6 + k * 0.6, 0, -0.75)
+		_i.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.34, 0.06, 0.34)), sp + Vector3(0, 0.7, 0)), Color(0.75, 0.55, 0.32), 0.0)
+		for a: float in [0.6, 2.2, 3.8, 5.4]:
+			_i.add_box(Vector3(0.03, 0.7, 0.03), sp + Vector3(cos(a) * 0.12, 0.35, sin(a) * 0.12), Color(0.6, 0.42, 0.25), Basis.IDENTITY, 0.0)
+	# zavěšený rošt s hrnci nad ostrůvkem
+	var ry := h - 0.75
+	_i.add_box(Vector3(1.6, 0.04, 0.6), ic + Vector3(0, ry - fy, 0), Color(0.12, 0.12, 0.13), Basis.IDENTITY, 0.0)
+	for sxx: float in [-0.7, 0.7]:
+		_i.add_box(Vector3(0.02, 0.65, 0.02), ic + Vector3(sxx, ry - fy + 0.33, 0), Color(0.12, 0.12, 0.13), Basis.IDENTITY, 0.0)
+	for k in 5:
+		var pp := ic + Vector3(-0.6 + k * 0.3, ry - fy - 0.3, (k % 2) * 0.2 - 0.1)
+		_i.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.26, 0.16, 0.26)), pp), Color(0.78, 0.12, 0.12) if k % 2 == 0 else Color(0.2, 0.2, 0.22), 0.0)
+		_i.add_box(Vector3(0.015, 0.22, 0.015), pp + Vector3(0, 0.18, 0), Color(0.2, 0.2, 0.2), Basis.IDENTITY, 0.0)
+	# červené záclonky na kuchyňském okně (zevnitř)
+	var zc := zf + 0.06
+	for s2: float in [-1.0, 1.0]:
+		var cx := (kw0 if s2 < 0 else kw1) - s2 * 0.18
+		_i.add_box(Vector3(0.42, ky1 - ky0 + 0.15, 0.04), Vector3(cx, (ky0 + ky1) * 0.5, zc), Color(0.9, 0.1, 0.12), Basis.IDENTITY, 0.0)
+	_i.add_box(Vector3(kw1 - kw0 + 0.2, 0.28, 0.04), Vector3((kw0 + kw1) * 0.5, ky1 - 0.05, zc), Color(0.9, 0.1, 0.12), Basis.IDENTITY, 0.0)
+	# vánoční hvězda na pultu a světlo
+	_poinsettia(Vector3(x0 + 0.7, fy + 0.9, lz))
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(ic.x, h - 0.5, ic.z)
+	ol.light_color = Color(1.0, 0.85, 0.65)
+	ol.omni_range = 5.0
+	ol.visible = false
+	add_child(ol)
+	_room_lights.append(ol)
+	# kuchyň je uzavřená přístavba bez dalších oken – i ve dne slabě svítí, ať je vidět
+	var day := OmniLight3D.new()
+	day.position = Vector3(ic.x, h - 0.4, zf + 0.6)
+	day.light_color = Color(1.0, 0.92, 0.8)
+	day.light_energy = 0.7
+	day.omni_range = 5.5
+	day.shadow_enabled = false
+	add_child(day)
+	_i.add("sphere", Transform3D(Basis.from_scale(Vector3(0.35, 0.2, 0.35)), Vector3(ic.x, h - 0.15, ic.z)), Color(0.97, 0.95, 0.88), 0.0)
 
 
 ## Velký strom s domkem v koruně: plošina, dřevěný domek se střechou a okénkem,
