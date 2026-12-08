@@ -52,9 +52,14 @@ static func bush_mesh(kind: int) -> ArrayMesh:
 	if kind == 1:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 9
-		for k in 9:
+		# kvítky sedí na povrchu hlavní koule keře (elipsoid 1,1 × 0,8 × 1,0 kolem y = 0,35),
+		# napůl zapuštěné – dřív visely ve vzduchu
+		for k in 11:
 			var a := rng.randf() * TAU
-			b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.12), Vector3(cos(a) * 0.5, 0.45 + rng.randf() * 0.3, sin(a) * 0.45)), Color(0.95, 0.6, 0.75), 0.05)
+			var el := rng.randf_range(0.15, 1.2)
+			var dir := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el))
+			var p := Vector3(dir.x * 0.55, dir.y * 0.4, dir.z * 0.5) * 0.95 + Vector3(0, 0.35, 0)
+			b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.11), p), Color(0.95, 0.6, 0.75), 0.05)
 	return b.commit()
 
 
@@ -140,6 +145,7 @@ static func rock_mesh() -> ArrayMesh:
 
 
 const FOLIAGE_SHADER := preload("res://shaders/foliage.gdshader")
+const FOLIAGE_TREES_SHADER := preload("res://shaders/foliage_trees.gdshader")
 static var _foliage := {}
 
 
@@ -147,7 +153,7 @@ static var _foliage := {}
 static func foliage_mat(kind: int = 0) -> ShaderMaterial:
 	if not _foliage.has(kind):
 		var m := ShaderMaterial.new()
-		m.shader = FOLIAGE_SHADER
+		m.shader = FOLIAGE_TREES_SHADER if kind == 0 else FOLIAGE_SHADER
 		m.set_shader_parameter("kind", kind)
 		m.set_shader_parameter("sway", [0.0, 0.55, 0.35, 0.0][kind])
 		_foliage[kind] = m

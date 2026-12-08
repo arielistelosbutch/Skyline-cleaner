@@ -14,7 +14,12 @@ uniform vec3 sun_dir = vec3(0.3, 0.6, 0.4);
 
 varying vec3 dir;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// hash bez sin(): sin velkých čísel je na GPU nepřesný a mraky pak měly hranaté střepy
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float vnoise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
@@ -33,7 +38,7 @@ float cumulus(vec2 p, vec2 wind) {
 	float base = fbm(q + warp * 0.9);
 	float puff = fbm(q * 2.6 - wind * 0.6 + warp * 0.4);
 	float th = mix(0.72, 0.3, clamp(coverage, 0.0, 1.0));
-	return smoothstep(th, th + 0.2, base * 0.82 + puff * 0.26);
+	return smoothstep(th, th + 0.26, base * 0.82 + puff * 0.26);
 }
 
 void vertex() {
@@ -43,8 +48,11 @@ void vertex() {
 void fragment() {
 	vec3 d = normalize(dir);
 	if (d.y < 0.01) { discard; }
-	vec2 p = d.xz / (d.y + 0.12) * 1.5;
-	vec2 wind = vec2(TIME * speed, TIME * speed * 0.4);
+	// výš nad obzorem se rovina mraků méně natahuje (dřív dlouhé šmouhy)
+	vec2 p = d.xz / (d.y + 0.25) * 1.6;
+	// vítr posouvá mraky; souřadnice se drží malé (po dlouhém hraní by jinak ztratily přesnost)
+	float t = mod(TIME * speed, 400.0);
+	vec2 wind = vec2(t, t * 0.4);
 	float dens = cumulus(p, wind);
 	// osvětlení: kolik mraku leží mezi bodem a sluncem
 	vec3 sd = normalize(sun_dir);

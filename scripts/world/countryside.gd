@@ -413,13 +413,8 @@ func _garage_base() -> void:
 	sign.position = Vector3(0, 2.8, 3.62)
 	g.add_child(sign)
 	Props.board_behind(sign, Color(0.15, 0.35, 0.45), Vector2(0.14, 0.05), 0.04)
-	var board := Label3D.new()
-	board.text = "NÁSTĚNKA\nCíl: první zakázka\nKoupit stěrku :)"
-	board.font_size = 28
-	board.pixel_size = 0.004
-	board.modulate = Color(0.2, 0.18, 0.15)
-	board.outline_size = 0
-	board.position = Vector3(1.3, 2.13, -3.2)
+	# nástěnka s papírky: bez nápisu na zdi, [E] otevře zakázky (i když má hráč tablet)
+	var board := SimpleInteractable.create("[E] Nástěnka – zakázky", func(_p): get_tree().call_group("ui_root", "open_tablet_section", "zakazky"), Vector3(1.4, 0.9, 0.25), Vector3(1.3, 1.75, -3.25))
 	g.add_child(board)
 
 	var tablet := SimpleInteractable.create("[E] Pracovní tablet", func(_p): get_tree().call_group("ui_root", "open_tablet"), Vector3(0.5, 0.2, 0.4), Vector3(-0.6, 1.05, -2.8))
@@ -748,12 +743,28 @@ func _pond() -> void:
 	mi.scale = Vector3(POND_R.x * 0.965, 1.0, POND_R.y * 0.965)
 	add_child(mi)
 	var b := MeshBuilder.new(71)
-	# kameny na břehu (přes šev díry v trávě)
-	for k in 34:
-		var a := k * TAU / 34.0 + _rng.randf_range(-0.04, 0.04)
-		var r := _rng.randf_range(0.99, 1.04)
-		var p := Vector3(POND_C.x + cos(a) * POND_R.x * r, -0.02, POND_C.y + sin(a) * POND_R.y * r)
-		b.add("sphere", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3(0.8, 0.32, 0.6) * _rng.randf_range(0.65, 1.1)), p), Color(0.6, 0.6, 0.57).lightened(_rng.randf_range(-0.08, 0.06)), 0.1)
+	# kameny na břehu (přes šev díry v trávě): nahodilé shluky různě velkých kamenů,
+	# mezi nimi mezery a drobné oblázky – žádné pravidelné rozestupy
+	var ang := _rng.randf() * TAU
+	var end_ang := ang + TAU
+	while ang < end_ang:
+		var cluster := _rng.randi_range(1, 4)
+		for c in cluster:
+			var a := ang + _rng.randf_range(-0.05, 0.05)
+			var big := _rng.randf() < 0.3
+			var size := _rng.randf_range(0.9, 1.35) if big else _rng.randf_range(0.35, 0.8)
+			var r := _rng.randf_range(0.97, 1.07) if big else _rng.randf_range(0.95, 1.1)
+			var p := Vector3(POND_C.x + cos(a) * POND_R.x * r, -0.04 + _rng.randf_range(-0.04, 0.03), POND_C.y + sin(a) * POND_R.y * r)
+			var tilt := Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2)) * Basis(Vector3.FORWARD, _rng.randf_range(-0.2, 0.2))
+			var shape := Vector3(_rng.randf_range(0.6, 1.0), _rng.randf_range(0.28, 0.5), _rng.randf_range(0.45, 0.8)) * size
+			b.add("sphere", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * tilt * Basis.from_scale(shape), p), Color(0.6, 0.6, 0.57).lightened(_rng.randf_range(-0.12, 0.06)), 0.12)
+			ang += _rng.randf_range(0.03, 0.09) * (1.6 if big else 1.0)
+		# drobné oblázky v mezeře
+		for q in _rng.randi_range(0, 3):
+			var a2 := ang + _rng.randf_range(0.0, 0.12)
+			var p2 := Vector3(POND_C.x + cos(a2) * POND_R.x * _rng.randf_range(0.98, 1.12), -0.02, POND_C.y + sin(a2) * POND_R.y * _rng.randf_range(0.98, 1.12))
+			b.add("sphere", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3(0.2, 0.1, 0.16) * _rng.randf_range(0.7, 1.4)), p2), Color(0.55, 0.54, 0.5).lightened(_rng.randf_range(-0.06, 0.1)), 0.1)
+		ang += _rng.randf_range(0.06, 0.3)
 	# rákosí rostoucí z vody u břehu
 	for k in 9:
 		var a := _rng.randf() * TAU
@@ -866,8 +877,10 @@ func _street_props() -> void:
 	_strip(b, bx - 1.8, -7.0, bx + 6.0, -5.0, 0.04, Color(0.62, 0.61, 0.58), 0.05)
 	# cedule obce
 	for sx: float in [-92.0, 92.0]:
-		b.add_box(Vector3(0.08, 2.0, 0.08), Vector3(sx, 1.0, -4.0), Color(0.5, 0.5, 0.5))
-		b.add_box(Vector3(0.06, 0.7, 1.8), Vector3(sx, 2.0, -4.0), Color(0.98, 0.98, 0.95))
+		# dva sloupky na krajích cedule (prostřední sloupek procházel nápisem)
+		for pz: float in [-0.82, 0.82]:
+			b.add_box(Vector3(0.07, 2.3, 0.07), Vector3(sx, 1.15, -4.0 + pz), Color(0.5, 0.5, 0.5))
+		b.add_box(Vector3(0.05, 0.7, 1.8), Vector3(sx, 2.0, -4.0), Color(0.98, 0.98, 0.95))
 	b.to_instance(self, "StreetProps")
 	for sx: float in [-92.0, 92.0]:
 		for side: float in [-1.0, 1.0]:
@@ -1343,6 +1356,8 @@ func stop_lane_z(area: String) -> float:
 
 
 func _travel_allowed(area: String) -> bool:
+	if DebugPanel.bypass:
+		return true
 	if area == Suburb.AREA_ID and GameState.level < Suburb.UNLOCK_LEVEL:
 		Events.toast("Na Předměstí tě zatím nikdo nezná. Získej úroveň %d a zakázky z Javorova se ozvou." % Suburb.UNLOCK_LEVEL, "info")
 		return false
