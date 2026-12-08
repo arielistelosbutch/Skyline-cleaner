@@ -5268,6 +5268,15 @@ func _vanocni_dum(player: Player) -> void:
 	var q2 := PhysicsRayQueryParameters3D.create(front, front + Vector3(0, 0, -9.0), 1 | CleanableWindow.WINDOW_LAYER)
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q2)
 	_check(not hit.is_empty() and (hit["position"] as Vector3).z > XmasStreet.ORIGIN.z + XmasStreet.HOUSE.z + 3.0, "dovnitř vily se nedá vejít")
+	# sklepní schody: v šachtě je pevná podesta 2 m pod zemí, vstup od zahrady bez zábradlí
+	var r := XmasStreet.cellar_rect()
+	var mid := XmasStreet.ORIGIN + Vector3(r.get_center().x, 0, r.end.y - 0.7)
+	var q3 := PhysicsRayQueryParameters3D.create(mid + Vector3(0, 3, 0), mid - Vector3(0, 5, 0), 1)
+	var h3 := player.get_world_3d().direct_space_state.intersect_ray(q3)
+	_check(not h3.is_empty() and (h3["position"] as Vector3).y < -1.8, "sklepní schody vedou dolů pod zem (%s)" % str(h3.get("position", "nic")))
+	var top := XmasStreet.ORIGIN + Vector3(r.get_center().x, 0.9, r.position.y - 0.6)
+	var q4 := PhysicsRayQueryParameters3D.create(top, top + Vector3(0, 0, 1.0), 1)
+	_check(player.get_world_3d().direct_space_state.intersect_ray(q4).is_empty(), "vstup na sklepní schody je volný (bez zábradlí)")
 	# zpátky autobusem na náves
 	world.travel("venkov", player)
 	await _frames(2)
@@ -5287,6 +5296,9 @@ func _shots_vd(player: Player) -> void:
 	var o := XmasStreet.ORIGIN
 	var h := o + XmasStreet.HOUSE
 	var only := OS.get_environment("VD_ONLY")
+	# ruka s hadrem by se pletla do záběru
+	player.hand.visible = false
+	player.held.visible = false
 	var views := [
 		["pruceli", h + Vector3(0, 3.2, 27.0), h + Vector3(0, 4.2, 0)],
 		["sikmo", h + Vector3(-17, 3.0, 22.0), h + Vector3(0, 4.0, 2)],
@@ -5303,6 +5315,13 @@ func _shots_vd(player: Player) -> void:
 		["zezadu_sikmo", h + Vector3(-22, 4.0, -20.0), h + Vector3(-4, 3.0, -2)],
 		["cesta", o + Vector3(-9, 1.7, 2.5), h + Vector3(-2, 1.0, 8)],
 		["zadni_dvere", h + Vector3(-1.0, 1.8, -16.5), h + Vector3(-3.6, 1.2, -9.3)],
+		# uvnitř vily ve stejných úhlech jako filmové fotky (o = ORIGIN, souřadnice místností jsou lokální)
+		["film_obyvak", o + Vector3(-4.9, 2.2, -19.5), o + Vector3(-4.4, 1.5, -24.4)],
+		["film_hala", o + Vector3(1.3, 2.2, -19.5), o + Vector3(-0.8, 2.6, -23.8)],
+		["film_jidelna", o + Vector3(1.9, 2.1, -19.6), o + Vector3(6.2, 1.5, -23.6)],
+		["film_pracovna", o + Vector3(-8.3, 2.1, -20.1), o + Vector3(-11.8, 1.4, -25.5)],
+		["sklep", h + Vector3(-5.0, 2.4, -14.4), h + Vector3(-5.0, -1.4, -9.8)],
+		["sklep_bok", h + Vector3(-7.6, 1.9, -12.8), h + Vector3(-4.6, -0.6, -10.6)],
 		["domek_na_strome", h + Vector3(1.0, 3.0, -21.0), h + Vector3(6.5, 4.5, -14.0)],
 	]
 	var want := func(n: String) -> bool: return only == "" or Array(only.split("|")).has(n)
@@ -5323,7 +5342,7 @@ func _shots_vd(player: Player) -> void:
 	for night in [false, true]:
 		GameState.clock = 21.0 if night else 11.0
 		for v in views:
-			if night and not str(v[0]) in ["pruceli", "sikmo", "obyvak", "hala", "jidelna", "portikus"]:
+			if night and not str(v[0]) in ["pruceli", "sikmo", "obyvak", "hala", "jidelna", "portikus", "film_obyvak", "film_hala", "film_jidelna"]:
 				continue
 			if not want.call(str(v[0])):
 				continue

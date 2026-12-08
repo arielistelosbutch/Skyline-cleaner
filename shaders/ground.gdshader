@@ -12,6 +12,9 @@ uniform vec3 grass_dry : source_color = vec3(0.62, 0.66, 0.36);
 // díra pro zapuštěný rybník (poloosy 0 = žádná)
 uniform vec2 pond_center = vec2(0.0);
 uniform vec2 pond_radii = vec2(0.0);
+// obdélníková díra (sklepní schody vánoční vily); min > max = žádná
+uniform vec2 hole_min = vec2(1.0);
+uniform vec2 hole_max = vec2(0.0);
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -41,6 +44,7 @@ void fragment() {
 		vec2 q = (wpos.xz - pond_center) / pond_radii;
 		if (dot(q, q) < 1.0) { discard; }
 	}
+	if (all(greaterThan(wpos.xz, hole_min)) && all(lessThan(wpos.xz, hole_max))) { discard; }
 	float n = fbm(wpos.xz * 0.06);
 	float n2 = vnoise(wpos.xz * 1.3);
 	float n3 = vnoise(wpos.xz * 6.0);
