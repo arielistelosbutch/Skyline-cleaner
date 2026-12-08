@@ -5302,6 +5302,8 @@ func _shots_vd(player: Player) -> void:
 		["zezadu", h + Vector3(9, 4.0, -24.0), h + Vector3(0, 3.5, -2)],
 		["zezadu_sikmo", h + Vector3(-22, 4.0, -20.0), h + Vector3(-4, 3.0, -2)],
 		["cesta", o + Vector3(-9, 1.7, 2.5), h + Vector3(-2, 1.0, 8)],
+		["zadni_dvere", h + Vector3(-1.0, 1.8, -16.5), h + Vector3(-3.6, 1.2, -9.3)],
+		["domek_na_strome", h + Vector3(1.0, 3.0, -21.0), h + Vector3(6.5, 4.5, -14.0)],
 	]
 	var want := func(n: String) -> bool: return only == "" or Array(only.split("|")).has(n)
 	# špinavé průčelí (tak ho hráč najde)
