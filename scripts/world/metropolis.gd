@@ -462,6 +462,9 @@ func _tower(s: Dictionary) -> void:
 	_cur_mirror = 0.0
 	# název budovy na čele markýzy nad vchodem
 	_label(root, str(s["name"]), Vector3(0, base + 3.3, fz + 2.03), 56, Color(0.97, 0.97, 1.0), Color(0.15, 0.2, 0.3), 0.0, 0.0045)
+	# velký neonový název vysoko na střeše (vidět z náměstí i z dálky)
+	var neon_cols := [Color(0.3, 0.85, 1.0), Color(1.0, 0.35, 0.7), Color(1.0, 0.75, 0.3), Color(0.5, 1.0, 0.55), Color(0.75, 0.5, 1.0)]
+	Props.neon_sign(root, str(s["name"]).to_upper(), Vector3(0, roof_y + 3.2, fz - 2.2), 0.0, 2.2, neon_cols[absi(hash(str(s["key"]))) % neon_cols.size()], 2.0)
 	# závěsná plošina na přední hraně střechy
 	var pl := SuspendedPlatform.new()
 	pl.anchor_id = "vm_" + str(s["key"])

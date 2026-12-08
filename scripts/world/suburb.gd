@@ -416,7 +416,7 @@ func _cafe() -> void:
 		_deco.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.06, 0.72, 0.06)), Vector3(tx, 0.37, 7.6)), Color(0.25, 0.25, 0.27))
 		for s: float in [-1.0, 1.0]:
 			_deco.add_box(Vector3(0.42, 0.05, 0.42), Vector3(tx + s * 0.6, 0.45, 7.6), Color(0.35, 0.25, 0.18))
-	_label("KAVÁRNA U LÍPY", Vector3(x, 3.75, z - d * 0.5 - 0.14), 60, Color(1, 0.97, 0.88), Color(0.35, 0.2, 0.12), PI)
+	Props.neon_sign(self, "KAVÁRNA U LÍPY", Vector3(x, 3.8, z - d * 0.5 - 0.14), PI, 0.42, Color(1.0, 0.55, 0.25))
 	_exclude_rect(x - w * 0.5 - 1.5, 6.6, x + w * 0.5 + 1.5, z + d * 0.5 + 1.5)
 	_map_rect(x, z, w, d, Color(0.85, 0.6, 0.45), "Kavárna")
 
@@ -450,8 +450,8 @@ func _shops() -> void:
 		"interior": true, "levels": [0.0, 3.2], "styles": ["bakery", "flat"],
 		"interior_color": Color(0.96, 0.94, 0.88), "floor_color": Color(0.6, 0.58, 0.55),
 	})
-	_label("PEKÁRNA", Vector3(x + 3.8, 3.6, z - d * 0.5 - 0.14), 52, Color(1, 0.95, 0.85), Color(0.45, 0.28, 0.12), PI)
-	_label("KVĚTINY", Vector3(x - 3.8, 3.6, z - d * 0.5 - 0.14), 52, Color(1, 1, 1), Color(0.2, 0.45, 0.25), PI)
+	Props.neon_sign(self, "PEKÁRNA", Vector3(x + 3.8, 3.65, z - d * 0.5 - 0.14), PI, 0.38, Color(1.0, 0.78, 0.3))
+	Props.neon_sign(self, "KVĚTINY", Vector3(x - 3.8, 3.65, z - d * 0.5 - 0.14), PI, 0.38, Color(1.0, 0.4, 0.75))
 	# květiny před květinářstvím
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -512,6 +512,7 @@ func _apartment_block() -> void:
 	})
 	var roof_y := fh + wh + 0.25
 	_label("JAVOROVÁ 12", Vector3(x, 2.75, z + d * 0.5 + 0.03), 40, Color(1, 1, 1), Color(0.25, 0.3, 0.4))
+	Props.neon_sign(self, "JAVOROVÁ 12", Vector3(x, roof_y + 1.9, z + d * 0.5 - 0.5), 0.0, 0.8, Color(0.35, 0.85, 1.0), 1.1)
 	# vchod: schodiště na střechu (zjednodušeně – přenese hráče nahoru a zpět)
 	var door_out := Vector3(x, 0.05, z + d * 0.5 + 1.0)
 	var roof_in := Vector3(x, roof_y + 0.05, z - 1.8)
@@ -576,7 +577,7 @@ func _school() -> void:
 		"interior_color": Color(0.96, 0.95, 0.9), "floor_color": Color(0.55, 0.6, 0.55),
 	})
 	var roof_y := fh + wh + 0.25
-	_label("ZÁKLADNÍ ŠKOLA JAVOROV", Vector3(x, st * 3.0 - 0.1, z - d * 0.5 - 0.14), 64, Color(0.2, 0.45, 0.65), Color(1, 1, 1), PI)
+	Props.neon_sign(self, "ZÁKLADNÍ ŠKOLA JAVOROV", Vector3(x, roof_y + 1.9, z - d * 0.5 + 0.5), PI, 0.75, Color(0.4, 0.75, 1.0), 1.1)
 	# hřiště za plotem
 	_strip(_deco, x - 13.0, 7.2, x + 13.0, 7.6 + 2.0, 0.03, Color(0.6, 0.6, 0.6))
 	# vstup na střechu: boční dveře (vpravo z ulice = -X lokálně otočené budovy)

@@ -241,6 +241,15 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 - **Režim Perfekcionista** (Nastavení): okno je hotové až na 99,5 % a samo se nedočistí, zakázky ale platí o 15 % víc.
   Roboti a drony dočišťují jako dřív.
 
+### Opravy po hraní a ladicí panel (8. 12.)
+- **Koruny stromů už neproblikávají** (náhodné barvy listí se počítají jednou za strom, ne za pixel).
+- **Neonové názvy budov**: velké svítící cedule na střechách hotelu, obchodního domu, školy, domu Javorová 12
+  a všech věží v Horizontu; obchody v Předměstí a Brodci mají menší neony. V noci září víc.
+- Kameny kolem jezírka leží nepravidelně, plody na keřích sedí na listí, cedule obce má sloupky po krajích,
+  nástěnka v dílně je bez textu na zdi a [E] na ní otevře zakázky, fotorežim skryje ruku a nářadí, mraky jsou ostřejší.
+- **Ladicí panel [F3]**: bouřka, roční období, denní doba, peníze, úroveň, pověst, dočištění okna,
+  ptačí trus a cestování do všech oblastí bez omezení.
+
 ### Rotační kartáče a vyvážení nástrojů (12. 11.)
 * **Rotační kartáč na teleskopické tyči** (`brush_tele`, 2 600 Kč, úroveň 7, pověst ★★★): točí se a myje sám,
   hráč ho jen přitlačí [LMB] a pomalu s ním jezdí po skle – žádné drhnutí ze strany na stranu. Dosah +1,7 m,
@@ -260,7 +269,7 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
 * **Roční období** (2 herní dny každé): jaro s okvětními lístky, léto, podzim s barevnými stromy a padajícím listím, zima s holými stromy, sněhem na trávě, kopcích a střechách a jinovatkou na skle ráno a v noci. V zimě se bouřka mění ve sněhovou vánici. Obojí jde vypnout v Nastavení.
 * **Déšť po skle**: při bouřce stékají po oknech kapky (`rain_glass`), po dešti sklo pomalu oschne. Čisté sklo víc odráží oblohu.
 * **Terén a tráva** (`scripts/world/terrain.gd`): mírně zvlněné louky a vyšší hřbety na okrajích venkova, kolem domů, cest a polí zůstává rovina. Hustá kývající se tráva (`shaders/foliage.gdshader`), stromy a květiny stojí na terénu.
-* **Fotorežim [P]**: volná kamera bez HUD do 40 m od hráče, kolečko = zoom, T/G = posun času, Enter/F12 uloží snímek do `user://fotky`.
+* **Fotorežim [P]**: volná kamera bez HUD a bez ruky do 40 m od hráče, kolečko = zoom, T/G = posun času, Enter/F12 uloží snímek do `user://fotky`.
 * **Vzhled firmy** (`scripts/world/cosmetics.gd`, tablet → Firma): lak dodávky, polep (pruh a nápis) a pracovní oblečení (barva rukávů). Každou barvu koupíš jednou, pak přepínáš zdarma.
 * Globální parametry shaderů jsou v `project.godot` v sekci `[shader_globals]`.
 

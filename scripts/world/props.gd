@@ -298,6 +298,41 @@ static func board_behind(label: Label3D, color: Color, pad: Vector2 = Vector2(0.
 	return mi
 
 
+## Etapa 8: velký „neonový" název budovy – tmavá deska s rámem, světlý nápis s barevnou
+## září (outline). Večer a v noci se rozsvítí naplno (Atmosphere, skupina "neon_signs").
+## posts > 0: deska stojí na střeše na dvou nohách této výšky (nápis nad atikou).
+static func neon_sign(parent: Node3D, text: String, pos: Vector3, yaw: float, letter_h: float, glow: Color, posts: float = 0.0) -> Label3D:
+	var l := Label3D.new()
+	l.name = "Neon_" + text.replace(" ", "_")
+	l.text = text
+	l.font_size = 96
+	l.pixel_size = letter_h / 70.0
+	l.outline_size = 16
+	l.double_sided = false
+	var core := glow.lerp(Color(1, 1, 1), 0.65)
+	l.modulate = core
+	l.outline_modulate = glow
+	l.position = pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.03)
+	l.rotation.y = yaw
+	l.set_meta("neon_core", core)
+	l.set_meta("neon_glow", glow)
+	l.add_to_group("neon_signs")
+	parent.add_child(l)
+	var board := board_behind(l, Color(0.07, 0.08, 0.1), Vector2(0.35, 0.22) * letter_h, 0.12, Color(0.55, 0.57, 0.6))
+	board.name = "NeonBoard"
+	if posts > 0.0:
+		var sz: Vector2 = l.get_meta("board_size")
+		var b := MeshBuilder.new(17)
+		for e: float in [-1.0, 1.0]:
+			b.add_box(Vector3(0.14, posts + sz.y * 0.5, 0.14), Vector3(e * sz.x * 0.35, -(posts + sz.y * 0.5) * 0.5, -0.25), Color(0.3, 0.32, 0.34), Basis.IDENTITY, 0.0)
+			b.add_box(Vector3(0.1, 0.1, 0.5), Vector3(e * sz.x * 0.35, -sz.y * 0.25, -0.12), Color(0.3, 0.32, 0.34), Basis.IDENTITY, 0.0)
+		var mi := MeshInstance3D.new()
+		mi.name = "NeonPosts"
+		mi.mesh = b.commit()
+		l.add_child(mi)
+	return l
+
+
 ## Volně stojící cedule na dvou sloupcích (jméno u branky, chata u cesty…).
 ## Nápis je z obou stran (two_sided), deska je vidět i zezadu. Vrací přední nápis.
 static func sign_post(parent: Node3D, pos: Vector3, yaw: float, text: String, two_sided: bool = false, board: Color = Color(0.78, 0.64, 0.45), ink: Color = Color(0.22, 0.14, 0.08), height: float = 1.45, font_size: int = 40) -> Label3D:

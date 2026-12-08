@@ -229,6 +229,13 @@ func _street_lights() -> void:
 	if absf(lv - _lamp_level) < 0.02 and not (lv == 0.0 and _lamp_level != 0.0):
 		return
 	_lamp_level = lv
+	# neonové názvy budov: večer zesvětlí a zazáří (HDR barva → záře v Forward+)
+	for n in get_tree().get_nodes_in_group("neon_signs"):
+		var l := n as Label3D
+		var core: Color = l.get_meta("neon_core")
+		var glow: Color = l.get_meta("neon_glow")
+		l.modulate = core * (1.0 + lv * 1.6)
+		l.outline_modulate = glow * (1.0 + lv * 2.2)
 	for l in get_tree().get_nodes_in_group("street_lights"):
 		var o := l as OmniLight3D
 		o.visible = lv > 0.01

@@ -85,7 +85,9 @@ func enter() -> void:
 	player.ui_open = true
 	_prev_hud = ui.visible
 	ui.visible = false
+	# ruka i nářadí v ruce zmizí, ať nepřekáží na fotce
 	player.hand.visible = false
+	player.held.visible = false
 	_layer.visible = true
 	_hint.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -95,6 +97,8 @@ func leave() -> void:
 	active = false
 	player.camera.current = true
 	player.ui_open = false
+	player.hand.visible = true
+	player.held.visible = true
 	ui.visible = _prev_hud
 	_layer.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

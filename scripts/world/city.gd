@@ -376,7 +376,8 @@ func _hotel() -> void:
 		"interior_color": Color(0.97, 0.93, 0.86), "floor_color": Color(0.55, 0.32, 0.25),
 	})
 	var roof_y := fh + wh + 0.25
-	_label("HOTEL GRAND", Vector3(x, 3.4, z + d * 0.5 + 0.06), 120, Color(1.0, 0.85, 0.45), Color(0.3, 0.2, 0.1))
+	# velký neonový název na střeše (nad vchodem ho zakrývala stříška)
+	Props.neon_sign(self, "HOTEL GRAND", Vector3(x, roof_y + 2.4, z + d * 0.5 - 0.5), 0.0, 1.1, Color(1.0, 0.72, 0.25), 1.4)
 	# stříška nad vchodem a květináče
 	_deco.add_box(Vector3(5.0, 0.18, 2.6), Vector3(x, 2.95, z + d * 0.5 + 1.3), Color(0.55, 0.38, 0.22))
 	for s: float in [-1.0, 1.0]:
@@ -432,7 +433,7 @@ func _department_store() -> void:
 		"interior_color": Color(0.97, 0.97, 0.96), "floor_color": Color(0.75, 0.74, 0.72),
 	})
 	var roof_y := fh + wh + 0.25
-	_label("OBCHODNÍ DŮM BRODEC", Vector3(x, st * 2.0 + 3.4, z - d * 0.5 - 0.14), 110, Color(0.75, 0.15, 0.15), Color(1, 1, 1), PI)
+	Props.neon_sign(self, "OBCHODNÍ DŮM BRODEC", Vector3(x, roof_y + 2.3, z - d * 0.5 + 0.5), PI, 1.0, Color(1.0, 0.25, 0.3), 1.4)
 	# vstup na střechu bočními dveřmi (vlevo z ulice = +X lokálně otočené budovy)
 	var side_x := x + w * 0.5 + 1.0
 	_roof_access(Vector3(x + w * 0.5 + 0.1, 1.55, z + 3.0), Vector3(0.3, 2.5, 1.6), Vector3(side_x, 0.05, z + 3.0), -PI * 0.5,
@@ -496,8 +497,8 @@ func _tenement() -> void:
 		"interior_color": Color(0.96, 0.92, 0.85), "floor_color": Color(0.6, 0.42, 0.3),
 	})
 	var roof_y := fh + wh + 0.25
-	_label("LÉKÁRNA", Vector3(x + 5.4, 2.9, z - d * 0.5 - 0.14), 44, Color(0.2, 0.65, 0.35), Color(1, 1, 1), PI)
-	_label("TRAFIKA", Vector3(x - 5.4, 2.9, z - d * 0.5 - 0.14), 44, Color(0.2, 0.35, 0.6), Color(1, 1, 1), PI)
+	Props.neon_sign(self, "LÉKÁRNA", Vector3(x + 5.4, 2.95, z - d * 0.5 - 0.14), PI, 0.32, Color(0.25, 1.0, 0.45))
+	Props.neon_sign(self, "TRAFIKA", Vector3(x - 5.4, 2.95, z - d * 0.5 - 0.14), PI, 0.32, Color(0.3, 0.6, 1.0))
 	_label("PALACKÉHO 18", Vector3(x, 3.0, z - d * 0.5 - 0.14), 32, Color(1, 1, 1), Color(0.25, 0.3, 0.4), PI)
 	_roof_access(Vector3(x, 1.5, z - d * 0.5 - 0.1), Vector3(1.4, 2.5, 0.3), Vector3(x, 0.05, z - d * 0.5 - 1.2), PI,
 		Vector3(x + 4.0, roof_y + 0.05, z + 1.5), 0.0, Vector3(x + 4.0, roof_y, z + 3.6), "kotvicí body")

@@ -4713,6 +4713,97 @@ func _shots_e8(player: Player) -> void:
 				await _frames(15)
 				await _shot("e8_interier_%s_%d" % [id, int(t)])
 			w.reset_state()
+	if only == "oprava":
+		GameState.day = 2
+		GameState.clock = 11.0
+		var cam := Camera3D.new()
+		cam.fov = 60.0
+		cam.far = 1600.0
+		main.add_child(cam)
+		var shots := []
+		for n in get_tree().get_nodes_in_group("neon_signs"):
+			var l := n as Label3D
+			var fwd := l.global_basis.z
+			fwd.y = 0.0
+			fwd = fwd.normalized()
+			var flt := OS.get_environment("OPRAVA_FILTER")
+			if flt != "" and not Array(flt.split("|")).any(func(f): return str(l.name).contains(f)):
+				continue
+			var dist := clampf(l.global_position.y * 1.3, 8.0, 70.0)
+			var up := -minf(l.global_position.y * 0.4, 12.0)
+			if l.global_position.y > 9.0:
+				dist = clampf(l.global_position.y * 1.1, 25.0, 140.0)
+				up = 4.0
+			shots.append([l.name, l.global_position + fwd * dist + Vector3(0, up, 0), l.global_position])
+		var pc := Vector3(Countryside.POND_C.x, 0.0, Countryside.POND_C.y)
+		shots.append(["jezirko", pc + Vector3(0, 4.5, Countryside.POND_R.y + 5.0), pc])
+		shots.append(["cedule_obce", Vector3(-92.0 + 4.0, 1.7, -1.5), Vector3(-92.0, 2.0, -4.0)])
+		for it in main.world.find_children("*", "SimpleInteractable", true, false):
+			if (it as SimpleInteractable).prompt.contains("Nástěnka – zakázky"):
+				var ip: Vector3 = (it as Node3D).global_position
+				var nb: Vector3 = (it as Node3D).global_basis.z
+				shots.append(["nastenka", ip + nb * 2.6 - Vector3(0, 0.1, 0) + (it as Node3D).global_basis.x * 0.6, ip])
+		for sh in shots:
+			main.world.travel(_area_of(sh[2]), player)
+			cam.current = true
+			cam.global_transform = Transform3D(Basis.looking_at(sh[2] - sh[1], Vector3.UP), sh[1])
+			for t in ([11.0, 21.5] if str(sh[0]).begins_with("Neon") else [11.0]):
+				GameState.clock = t
+				await _frames(15)
+				await _shot("op_%s_%d" % [sh[0], int(t)])
+		player.activate_camera()
+		cam.queue_free()
+		return
+	if only == "koruna":
+		GameState.day = 4
+		GameState.clock = 18.5
+		main.world.travel(City.AREA_ID, player)
+		_look(player, City.ORIGIN + Vector3(-8, 0.02, 22.0), City.ORIGIN + Vector3(-11, 3.0, 13.0))
+		await _frames(20)
+		await _shot("e8_koruna_podzim")
+		Nature.foliage_mat(0).set_shader_parameter("crown_sway", 0.0)
+		await _frames(7)
+		await _shot("e8_koruna_bez_houpani")
+		for mm in main.world.find_children("*", "MultiMeshInstance3D", true, false):
+			(mm as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await _frames(7)
+		await _shot("e8_koruna_bez_stinu")
+		return
+	if only == "neon":
+		GameState.day = 2
+		var done := {}
+		for n in get_tree().get_nodes_in_group("neon_signs"):
+			var l := n as Label3D
+			var fwd := l.global_basis.z
+			fwd.y = 0.0
+			fwd = fwd.normalized()
+			var dist := clampf(l.global_position.y * 1.6, 9.0, 60.0)
+			var at := l.global_position + fwd * dist
+			at.y = 0.05
+			main.world.travel(_area_of(at), player)
+			_look(player, at, l.global_position)
+			for t in [11.0, 21.5]:
+				GameState.clock = t
+				await _frames(20)
+				await _shot("e8_neon_%s_%d" % [l.name, int(t)])
+		# koruny stromů zblízka (dřív problikávaly)
+		GameState.day = 4
+		GameState.clock = 18.5
+		main.world.travel(City.AREA_ID, player)
+		_look(player, City.ORIGIN + Vector3(-8, 0.02, 22.0), City.ORIGIN + Vector3(-11, 3.0, 13.0))
+		await _frames(20)
+		await _shot("e8_koruna_podzim")
+		Nature.foliage_mat(0).set_shader_parameter("crown_sway", 0.0)
+		await _frames(7)
+		await _shot("e8_koruna_bez_houpani")
+		Nature.foliage_mat(0).set_shader_parameter("crown_sway", 0.09)
+		for n in get_tree().get_nodes_in_group("__none"):
+			pass
+		for mm in main.world.find_children("*", "MultiMeshInstance3D", true, false):
+			(mm as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await _frames(7)
+		await _shot("e8_koruna_bez_stinu")
+		return
 	var seasons := [[6, "zima"], [4, "podzim"], [2, "leto"], [0, "jaro"]]
 	for sv in seasons:
 		if only != "" and only != "deco" and only != sv[1]:
@@ -4834,6 +4925,29 @@ func _etapa8(_player: Player) -> void:
 	_check(GameState.reward_multiplier() > mult0 * 1.1, "Perfekcionista: zakázky platí víc")
 	var wp := WindowRegistry.find_window("novak_w5_pracovna")
 	wp.reset_state()
+
+	# ladicí režim [F3]
+	var dbg: DebugPanel = main.get_node("DebugPanel")
+	_check(dbg != null, "ladicí panel existuje")
+	var lvl0 := GameState.level
+	var day0 := GameState.day
+	dbg._season(3)
+	_check(main.world.atmosphere.season_index() == 3, "ladění: přepnutí na zimu")
+	dbg._season(1)
+	_check(main.world.atmosphere.season_index() == 1, "ladění: přepnutí na léto")
+	GameState.day = day0
+	GameState.level = 1
+	dbg.bypass = true
+	_check(main.world._travel_allowed(City.AREA_ID), "ladění: cestování bez ohledu na úroveň")
+	dbg.bypass = false
+	_check(not main.world._travel_allowed(City.AREA_ID), "mimo ladění se úroveň pro oblast hlídá")
+	GameState.level = lvl0
+	var rep0 := GameState.reputation
+	var st0 := GameState.stars()
+	dbg._star()
+	_check(GameState.stars() == mini(st0 + 1, 5), "ladění: +1 hvězda pověsti")
+	GameState.reputation = rep0
+	_check(dbg.world.weather != null, "ladění: počasí jde přepínat")
 	wp.activate()
 	wp.mask.clear_all()
 	wp.mask.rain(0.0, 30)

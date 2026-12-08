@@ -89,6 +89,12 @@ func _ready() -> void:
 	finder.nav = ui.hud.nav
 	add_child(finder)
 	player.finder = finder
+	var dbg := DebugPanel.new()
+	dbg.name = "DebugPanel"
+	dbg.player = player
+	dbg.world = world
+	dbg.ui = ui
+	add_child(dbg)
 	ui.start_requested.connect(_on_start)
 	var photo := PhotoMode.new()
 	photo.name = "PhotoMode"
