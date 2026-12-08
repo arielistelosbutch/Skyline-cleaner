@@ -38,6 +38,9 @@ const ITEMS := {
 	"drone_albatros": {"name": "Dron Albatros", "category": "Technologie", "desc": "Silnější dron: rychlejší let, větší mycí hlava, odolnější špína a baterie na 7 minut práce.", "price": 26000, "level": 15, "rep": 5, "order": 52, "requires": "drone_depot"},
 	"drone_sokol": {"name": "Dron Sokol", "category": "Technologie", "desc": "Nejrychlejší dron firmy: velká hlava, silný přítlak a baterie na 9 minut. Poradí si skoro s každou špínou.", "price": 38000, "level": 17, "rep": 5, "order": 53, "requires": "drone_depot"},
 	"platform_turbo": {"name": "Turbo navijáky plošin", "category": "Přístupové vybavení", "desc": "Výkonnější navijáky pro závěsné plošiny: koš jezdí nahoru a dolů 2× rychleji. Na mrakodrapech ve Velkoměstě ušetří spoustu času.", "price": 9000, "level": 14, "rep": 5, "order": 24, "requires": "platform_cert"},
+	"base_garden": {"name": "Firemní zahrada", "category": "Firma", "desc": "Zahrada za garáží: vyvýšené záhony se zeleninou, jabloň, kvetoucí záhon, krmítko pro ptáky, kompost a lavička s výhledem k rybníku. Na lavičce si [E] dáš pauzu – v noci si počkáš do rána.", "price": 6000, "level": 4, "rep": 2, "order": 63},
+	"base_office": {"name": "Firemní kancelář", "category": "Firma", "desc": "Malá kancelář vedle garáže: stůl s počítačem, kávovar, gauč a květiny. Ozve se o jednu poptávku víc a firma zvládne o dva stálé klienty víc. Počítač [E] otevře tablet.", "price": 18000, "level": 8, "rep": 3, "order": 64},
+	"base_trophies": {"name": "Vitrína trofejí", "category": "Firma", "desc": "Prosklená vitrína v kanceláři. Za každý získaný odznak v ní přibude trofej – bronzová medaile, stříbrný nebo zlatý pohár. [E] otevře album a odznaky.", "price": 3500, "level": 8, "rep": 3, "order": 65, "requires": "base_office"},
 	"sprayer_wide": {"name": "Rozprašovač s nastavitelnou tryskou", "category": "Nástroje", "desc": "Lepší tryska pro všechny přípravky: nástřik pokryje o 35 % větší plochu.", "price": 320, "level": 1, "rep": 2, "order": 9},
 }
 
@@ -109,6 +112,8 @@ func reset() -> void:
 	cosmetics = {}
 	if is_inside_tree() and has_node("/root/Talents"):
 		Talents.reset()
+	if is_inside_tree() and has_node("/root/Company"):
+		Company.reset()
 
 
 func _process(delta: float) -> void:

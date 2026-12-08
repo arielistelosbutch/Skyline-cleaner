@@ -139,6 +139,8 @@ func reward_money(id: String) -> int:
 		base *= c.repeat_factor
 	if c.location.begins_with("Město"):
 		base *= Talents.mult("city_pay")
+	# Etapa 10: oblíbená firma v oblasti a smluvní příplatek stálého klienta
+	base *= Company.pay_mult(id)
 	return int(round(base * GameState.reward_multiplier() / 10.0)) * 10
 
 
@@ -330,6 +332,7 @@ func _complete(id: String) -> void:
 	Audio.play("coins")
 	Events.contract_completed.emit(id, money + bonus, xp)
 	if bonus > 0:
+		GameState.stats["speed_bonuses"] = int(GameState.stats.get("speed_bonuses", 0)) + 1
 		Events.toast("Bonus za rychlou práci: +%s" % UITheme.money(bonus), "success")
 	GameState.add_reputation(rep)
 	if offers.has(id):
@@ -374,7 +377,7 @@ func register_client(d: Dictionary) -> void:
 ## Kolik poptávek z vesnice visí v tabletu najednou (roste s pověstí).
 func offer_slots() -> int:
 	var st := GameState.stars()
-	return 2 + (1 if st >= 2 else 0) + (1 if st >= 4 else 0) + (1 if GameState.unlocked_areas.has("predmesti") else 0) + (1 if GameState.unlocked_areas.has("mesto") else 0) + (1 if GameState.unlocked_areas.has("velkomesto") else 0)
+	return 2 + (1 if st >= 2 else 0) + (1 if st >= 4 else 0) + (1 if GameState.unlocked_areas.has("predmesti") else 0) + (1 if GameState.unlocked_areas.has("mesto") else 0) + (1 if GameState.unlocked_areas.has("velkomesto") else 0) + (1 if GameState.has_item("base_office") else 0)
 
 
 ## Doplní nabídky z vesnice do počtu volných míst.

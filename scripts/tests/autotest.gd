@@ -258,6 +258,7 @@ func _run() -> void:
 	await _etapa9(player)
 	await _vanocni_dum(player)
 	await _reaccept(player)
+	await _etapa10(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -581,7 +582,7 @@ func _etapa2(player: Player) -> void:
 	_check(ContractManager.active_id == "chata_rybnik" and ContractManager.is_repeat("chata_rybnik"), "hotovou zakázku lze přijmout znovu")
 	_check(ch.generation == gen0 + 1 and not ch.completed and ch.cleanliness() < 0.6, "okna se znovu zašpinila (generace %d, %.0f %%)" % [ch.generation, ch.cleanliness() * 100.0])
 	var rep := ContractManager.reward_money("chata_rybnik")
-	_check(rep == int(round(420.0 * 0.6 * GameState.reward_multiplier() / 10.0)) * 10, "pravidelný úklid platí 60 %% (%d Kč)" % rep)
+	_check(rep == int(round(420.0 * 0.6 * GameState.reward_multiplier() * Company.pay_mult("chata_rybnik") / 10.0)) * 10, "pravidelný úklid platí 60 %% (%d Kč)" % rep)
 
 	# --- poptávky z vesnice
 	await _frames(2)
@@ -1578,6 +1579,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "vd":
 		await _shots_vd(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "e10":
+		await _shots_e10(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "e9":
 		await _shots_e9(player)
@@ -5394,3 +5398,203 @@ func _reaccept(player: Player) -> void:
 	_check(marks.remaining().size() == c.window_ids.size(), "přerušená zakázka s okny umytými jinak má po přijetí zase co mýt (%d)" % marks.remaining().size())
 	_check(not NavArrow.find_target(player.global_position).is_empty(), "kompas ukazuje k přerušené zakázce")
 	ContractManager.pause_active()
+
+
+## Snímky Etapy 10 – Firma a cíle (CLEARVIEW_SET=e10, E10_ONLY=mapa|zakladna|album|vitrina|klienti).
+func _shots_e10(player: Player) -> void:
+	var only := OS.get_environment("E10_ONLY")
+	GameState.level = 18
+	GameState.reputation = GameState.REP_STEPS[4] + 10
+	GameState.money = 200000
+	GameState.day = 2
+	GameState.clock = 10.5
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	cam.far = 1600.0
+	main.add_child(cam)
+	if only == "" or only == "mapa":
+		_look(player, Vector3(-20.0, 0.02, 10.0), Vector3(-40.0, 1.5, -15.0))
+		await _frames(20)
+		cam.current = true
+		var eye := Vector3(-42.0, 45.0, -8.0)
+		cam.global_transform = Transform3D(Basis.looking_at(Vector3(-42.0, 0, -20.0) - eye, Vector3.UP), eye)
+		await _frames(30)
+		await _shot("e10_mapa")
+		player.camera.current = true
+	# odznaky: rozumný postup hráče kolem úrovně 18
+	GameState.stats["windows_cleaned"] = 540
+	GameState.stats["contracts_done"] = 62
+	GameState.stats["repeats"] = 4
+	GameState.stats["floors_round"] = 2
+	GameState.stats["robot_windows"] = 30
+	GameState.stats["night_windows"] = 8
+	GameState.stats["rain_windows"] = 3
+	GameState.stats["seasons_mask"] = 15
+	GameState.stats["speed_bonuses"] = 6
+	GameState.stats["pet_pats"] = 25
+	for a in ["predmesti", "mesto", "velkomesto", "cesminova"]:
+		GameState.unlock_area(a)
+	Company.area_rep = {"venkov": 300, "predmesti": 150, "mesto": 70, "velkomesto": 20, "cesminova": 12}
+	for it in ["base_garden", "base_office", "base_trophies", "base_workshop", "base_hall", "company_van"]:
+		GameState.add_item(it)
+	Company.check(true)
+	await _frames(10)
+	if only == "" or only == "zakladna":
+		var views := [
+			["ulice", Vector3(-12.0, 0.02, 1.5), Vector3(-30.0, 1.6, -17.0)],
+			["kancelar", Vector3(-26.5, 0.02, -8.0), Vector3(-22.0, 1.6, -17.0)],
+			["kancelar_okno", Vector3(-21.4, 0.02, -14.3), Vector3(-21.3, 1.1, -21.5)],
+			["kancelar_uvnitr", Vector3(-24.4, 0.14, -16.9), Vector3(-21.3, 1.2, -21.5)],
+			["vitrina", Vector3(-21.1, 0.14, -18.4), Vector3(-21.1, 1.1, -22.0)],
+			["branka", Vector3(-30.3, 0.02, -15.0), Vector3(-33.0, 0.8, -26.0)],
+			["zahrada", Vector3(-30.5, 0.02, -18.3), Vector3(-37.0, 0.5, -27.0)],
+			["lavicka", Vector3(-35.0, 0.02, -24.5), Vector3(-30.0, 0.0, -40.0)],
+			["zahrada_zezadu", Vector3(-41.0, 0.02, -33.0), Vector3(-34.0, 0.5, -24.0)],
+		]
+		for v in views:
+			_look(player, v[1], v[2])
+			await _frames(25)
+			await _shot("e10_%s" % v[0])
+		GameState.clock = 21.5
+		await _frames(30)
+		_look(player, views[1][1], views[1][2])
+		await _frames(25)
+		await _shot("e10_kancelar_noc")
+		GameState.clock = 10.5
+		GameState.day = 6
+		await _frames(30)
+		_look(player, views[6][1], views[6][2])
+		await _frames(25)
+		await _shot("e10_zahrada_zima")
+		GameState.day = 2
+		await _frames(30)
+	if only == "" or only == "album":
+		var world: Countryside = main.world
+		for id in ["novak_bungalow", "pr_vila", "vd_vila"]:
+			var c := ContractManager.get_contract(id)
+			world.travel(Tablet.contract_area(id) if id != "vd_vila" else XmasStreet.AREA_ID, player)
+			var w0 := WindowRegistry.find_window(c.window_ids[0])
+			_look(player, w0.global_position + w0.normal() * 4.0 - Vector3(0, w0.global_position.y, 0), w0.global_position)
+			await _frames(40)
+			ContractManager.times_done[id] = 0
+			ContractManager.state[id] = "available"
+			ContractManager.accept(id)
+			for wid in c.window_ids:
+				var w := WindowRegistry.find_window(wid)
+				w.activate()
+				w.mask.clear_all()
+				w.mask.flush()
+				w.completed = true
+			ContractManager._complete(id)
+			await _frames(12)
+		world.travel("venkov", player)
+		_look(player, Vector3(-22.0, 0.02, -6.5), Vector3(-23.0, 1.6, -13.0))
+		await _frames(20)
+		var ui: UIRoot = main.ui
+		ui.open_tablet()
+		ui.tablet._album_tab = "odznaky"
+		ui.tablet._show("album")
+		await _frames(10)
+		await _shot("e10_tablet_odznaky")
+		ui.tablet._album_tab = "album"
+		ui.tablet._show("album")
+		await _frames(10)
+		await _shot("e10_tablet_album")
+		Company.regulars_unlocked = true
+		ContractManager.times_done["statek_horak"] = 1
+		ContractManager.state["statek_horak"] = "completed"
+		Company.sign_regular("statek_horak")
+		ui.tablet._show("firma")
+		await _frames(10)
+		var sc := ui.tablet._content.get_parent().get_parent() as ScrollContainer
+		sc.scroll_vertical = 420
+		await _frames(5)
+		await _shot("e10_tablet_firma")
+		sc.scroll_vertical = 1000
+		await _frames(5)
+		await _shot("e10_tablet_klienti")
+		ui.tablet._show("zakazky")
+		await _frames(10)
+		await _shot("e10_tablet_zakazky")
+		ui.close_all()
+
+
+## Etapa 10 – Firma a cíle: odznaky, album, pověst po oblastech, stálí klienti, zázemí základny.
+func _etapa10(player: Player) -> void:
+	print("--- Etapa 10: Firma a cíle ---")
+	Company.check()
+	_check(Company.has_badge("prvni_okno") and Company.has_badge("zakazka_1"), "odznaky za první okno a první zakázku jsou získané (%d odznaků)" % Company.badges.size())
+	_check(not Company.has_badge("okna_1000"), "odznak Tisíc oken zatím ne (%d oken)" % Company.value("windows"))
+	_check(Company.album.size() > 0, "v albu jsou pamětní listy dokončených zakázek (%d)" % Company.album.size())
+	_check(int(Company.area_rep.get("venkov", 0)) > 0, "pověst v Lipové Lhotě roste z hotových zakázek (%d)" % int(Company.area_rep.get("venkov", 0)))
+	_check(Company.area_of("vd_vila") == "cesminova" and Company.area_of("me_hotel_nizsi") == "mesto", "zakázky se počítají do správné oblasti (%s, %s)" % [Company.area_of("vd_vila"), Company.area_of("me_hotel_nizsi")])
+	var rep0: Dictionary = Company.area_rep.duplicate()
+	Company.area_rep["predmesti"] = Company.AREA_LEVELS[2]
+	_check(Company.area_title("predmesti") == "Oblíbená firma" and is_equal_approx(Company.pay_mult("pr_vila"), Company.AREA_PAY[2]), "oblíbená firma v Javorově bere +6 %% (%.2f)" % Company.pay_mult("pr_vila"))
+	Company.check()
+	_check(Company.has_badge("ctvrt"), "odznak Oblíbená firma")
+	Company.area_rep = rep0
+	_check(Company.weekday(0) == 0 and Company.weekday(9) == 2 and Company.weekday_name(2) == "středa", "dny v týdnu: den 10 je středa")
+	# stálí klienti – až po finále
+	var id := "statek_horak"
+	ContractManager.state[id] = "completed"
+	ContractManager.times_done[id] = maxi(1, int(ContractManager.times_done.get(id, 0)))
+	Company.regulars_unlocked = false
+	_check(Company.sign_regular(id) != "", "před finále stálého klienta uzavřít nejde")
+	Company.regulars_unlocked = true
+	var plain := ContractManager.reward_money(id)
+	_check(Company.sign_regular(id) == "" and Company.regulars.has(id), "smlouva se stálým klientem uzavřena (každé %s)" % Company.weekday_name(int(Company.regulars.get(id, 0))))
+	_check(Company.due.has(id) and ContractManager.state.get(id) == "available", "první úklid čeká hned v tabletu")
+	var paid := ContractManager.reward_money(id)
+	_check(paid > plain, "stálý klient platí příplatek (%d → %d Kč)" % [plain, paid])
+	ContractManager.accept(id)
+	var done0 := int(GameState.stats.get("regulars_done", 0))
+	ContractManager._complete(id)
+	_check(not Company.due.has(id) and int(GameState.stats.get("regulars_done", 0)) == done0 + 1, "týdenní úklid hotový, příště zase v smluvní den")
+	_check(Company.has_badge("stali"), "odznak Stálí klienti")
+	var day0 := GameState.day
+	var wd := int(Company.regulars[id])
+	GameState.day = day0 + posmod(wd - Company.weekday(day0), 7) + 7
+	Company._new_day()
+	_check(Company.due.has(id) and ContractManager.state.get(id) == "available", "v smluvní den (%s) se klient ozve znovu" % Company.weekday_name(wd))
+	# uložení a načtení
+	var d := Company.to_dict()
+	var nb := Company.badges.size()
+	Company.from_dict(JSON.parse_string(JSON.stringify(d)))
+	_check(Company.regulars.has(id) and Company.due.has(id) and Company.badges.size() == nb and Company.regulars_unlocked, "stálí klienti a odznaky přežijí uložení (%d odznaků)" % Company.badges.size())
+	# starší uložení bez Etapy 10: pověst po oblastech z historie
+	Company.from_dict({})
+	_check(int(Company.area_rep.get("venkov", 0)) > 0 and Company.badges.size() > 0, "staré uložení: pověst po oblastech se dopočítá z historie (%d bodů, %d odznaků)" % [int(Company.area_rep.get("venkov", 0)), Company.badges.size()])
+	Company.from_dict(JSON.parse_string(JSON.stringify(d)))
+	Company.cancel_regular(id)
+	_check(not Company.regulars.has(id), "smlouvu jde ukončit")
+	GameState.day = day0
+	# zázemí základny
+	var base: CompanyBase = main.world.base
+	var slots0 := ContractManager.offer_slots()
+	for it in ["base_garden", "base_office", "base_trophies"]:
+		GameState.add_item(it)
+	await _frames(3)
+	_check(base.garden_built() and base.office_built(), "zahrada a kancelář se postavily")
+	_check(base.trophy_count() == Company.badges.size(), "ve vitríně je trofej za každý odznak (%d)" % base.trophy_count())
+	_check(ContractManager.offer_slots() == slots0 + 1 and Company.regular_slots() == Company.REGULAR_SLOTS + 2, "kancelář: +1 poptávka a +2 stálí klienti")
+	Company.check()
+	_check(Company.has_badge("zahrada") and Company.has_badge("kancelar"), "odznaky Zahrádkář a Vlastní kancelář")
+	var sp := player.global_position
+	var clock0 := GameState.clock
+	GameState.clock = 22.5
+	base._sit_bench(player)
+	_check(GameState.day == day0 + 1 and is_equal_approx(GameState.clock, 7.0), "lavička v zahradě: v noci se počká do rána")
+	GameState.day = day0
+	GameState.clock = clock0
+	# kolize: kancelář i zahrada stojí pevně, hráč projde brankou k lavičce
+	var space := player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(-30.5, 0.5, -17.0), Vector3(-30.5, 0.5, -24.0))
+	var hit := space.intersect_ray(q)
+	_check(hit.is_empty() or (hit["position"] as Vector3).z < -24.5, "branka do zahrady je volná")
+	player.global_position = sp
+	for it in ["base_garden", "base_office", "base_trophies"]:
+		GameState.inventory.erase(it)
+	Events.inventory_changed.emit()
+	await _frames(3)
+	_check(not base.garden_built() and not base.office_built(), "bez koupě zahrada ani kancelář nejsou")
