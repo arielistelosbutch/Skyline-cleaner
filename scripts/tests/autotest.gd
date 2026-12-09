@@ -6142,14 +6142,19 @@ func _shots_mech(player: Player) -> void:
 	GameState.register_mix({"id": "mix_1", "name": "Levandulová pěna", "doses": {"pena": 3, "glycerin": 2, "konc": 1}, "scent": "levandule", "pot": 1.3})
 	GameState.register_mix({"id": "mix_2", "name": "Ultra lesk", "doses": {"nano": 3, "konc": 3, "citrus": 1, "pena": 1}, "scent": "mata", "pot": 1.3})
 	GameState.wear = {"squeegee_25": 0.82, "rag_micro": 0.45, "sponge": 0.12, "squeegee_35": 0.3, "rag_old": 0.66}
+	Events.money_changed.emit(GameState.money, 0)
 	await _frames(10)
 	if only == "" or only == "dilna":
 		_look(player, Vector3(-34.6, 0.14, -12.6), Vector3(-35.8, 1.0, -17.05))
 		await _frames(30)
 		await _shot("m_dilna_stul")
+		_look(player, Vector3(-35.4, 0.14, -15.75), Vector3(-35.75, 0.95, -17.05))
+		await _frames(25)
+		await _shot("m_dilna_laborator")
 		ui.open_workshop("udrzba")
 		await _frames(8)
 		await _shot("m_dilna_udrzba")
+		ui.workshop._tab = "michani"
 		ui.workshop._load_slot(2)
 		ui.workshop.refresh()
 		for id in ["pena", "pena", "citrus", "citrus", "glycerin", "konc"]:
@@ -6224,7 +6229,7 @@ func _shots_mech(player: Player) -> void:
 		await _frames(20)
 		await _shot("m_darek_jablka")
 		gifts._take(player)
-		_look(player, Vector3(-34.2, 0.14, -13.4), Vector3(-37.0, 1.85, -13.75))
+		_look(player, Vector3(-34.4, 0.14, -14.6), Vector3(-37.0, 1.85, -14.55))
 		await _frames(30)
 		await _shot("m_darek_obrazky")
 		ui.open_tablet_section("album")

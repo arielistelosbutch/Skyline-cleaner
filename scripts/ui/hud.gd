@@ -318,7 +318,8 @@ func _float_text(text: String, col: Color, under: Control, delay: float) -> void
 	l.size = Vector2(220, 26)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
-	var start := under.global_position + Vector2(under.size.x - 220.0 - 6.0, under.size.y + 4.0)
+	# vlevo vedle panelu s penězi, ať nepřekrývá úroveň a pověst
+	var start := Vector2(_top_right.global_position.x - 232.0, under.global_position.y + (under.size.y - 26.0) * 0.5)
 	l.global_position = start + Vector2(0, 18)
 	l.modulate.a = 0.0
 	var tw := l.create_tween()

@@ -465,7 +465,7 @@ static func frame_contract(c: ContractData) -> Array:
 	for p in pts:
 		ext = maxf(ext, p.distance_to(center))
 	# blíž než dřív, ať je na fotce „před" vidět špína na skle
-	var dist := clampf(ext * 1.45 + 3.2, 5.5, 90.0)
+	var dist := clampf(ext * 1.3 + 2.6, 5.0, 90.0)
 	var eye := center + nrm * dist + Vector3(0, minf(1.2 + ext * 0.2, 12.0), 0)
 	eye.y = maxf(eye.y, 1.7)
 	return [eye, center]
@@ -482,12 +482,18 @@ func _render_building(c: ContractData) -> Image:
 	cam.fov = 55.0
 	cam.far = 1500.0
 	cam.cull_mask = 0xFFFFF & ~HIDE_IN_PHOTO
+	# bez interpolace fyziky – jinak by první snímek mohl vzniknout „cestou" z počátku světa
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	vp.add_child(cam)
 	get_tree().root.add_child(vp)
 	var eye: Vector3 = fr[0]
 	var center: Vector3 = fr[1]
 	cam.global_transform = Transform3D(Basis.looking_at(center - eye, Vector3.UP), eye)
+	cam.reset_physics_interpolation()
 	cam.current = true
+	await RenderingServer.frame_post_draw
+	# druhý snímek (první může mít ještě neaktualizovanou kameru)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()

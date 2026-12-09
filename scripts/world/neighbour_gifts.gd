@@ -194,16 +194,17 @@ func _rebuild_wall() -> void:
 		if tex == null:
 			continue
 		var q := QuadMesh.new()
-		q.size = Vector2(0.42, 0.315)
+		q.size = Vector2(0.34, 0.255)
 		var mi := MeshInstance3D.new()
 		mi.mesh = q
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = tex
 		m.roughness = 0.9
 		mi.material_override = m
-		var col := i % 3
-		var row := i / 3
-		mi.position = Vector3(-2.93, 2.18 - row * 0.4, -0.45 + col * 0.5)
+		# levá stěna garáže mezi nabíjecím stojanem a okénkem, 3 řady po 2
+		var col := i % 2
+		var row := i / 2
+		mi.position = Vector3(-2.765, 2.22 - row * 0.32, -0.80 + col * 0.39)
 		mi.rotation = Vector3(0, PI * 0.5, (float(i % 2) - 0.5) * 0.08)
 		_wall.add_child(mi)
 		var pin := MeshInstance3D.new()
@@ -214,7 +215,7 @@ func _rebuild_wall() -> void:
 		var pm := StandardMaterial3D.new()
 		pm.albedo_color = [Color(0.9, 0.2, 0.2), Color(0.2, 0.5, 0.9), Color(0.95, 0.8, 0.2)][i % 3]
 		pin.material_override = pm
-		pin.position = mi.position + Vector3(0.01, 0.13, 0)
+		pin.position = mi.position + Vector3(0.012, 0.12, 0)
 		_wall.add_child(pin)
 
 
