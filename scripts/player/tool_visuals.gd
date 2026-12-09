@@ -238,7 +238,8 @@ static func held(t: ToolData) -> Node3D:
 				rb.add_box(Vector3(0.045 - q * 0.006, 0.006, 0.03), fist + Vector3(cos(qa) * 0.006, 0.06 + q * 0.005, sin(qa) * 0.006), rc.lightened(0.04 * (q % 2)), qb, 0.0)
 			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.04, 0.03, 0.036)), fist + Vector3(0, -0.046, 0)), rc.darkened(0.05), 0.0)
 			grip_hand(rb, Transform3D(Basis(Vector3.UP, -1.72), fist), 0.018)
-			forearm(rb, fist + Vector3(0.03, -0.035, 0.035), fist + Vector3(0.03, -0.035, 0.035) + arm_dir)
+			var wrist := fist + Vector3(-0.026, -0.05, 0.034)
+			forearm(rb, wrist, wrist + arm_dir)
 			root.add_child(_mi(rb.commit()))
 	if t.auto_dose > 0.0:
 		# elektrický stěrač: průhledná nádržka a tělo s motorem pod lištou
