@@ -5856,6 +5856,8 @@ func _shots_lz(player: Player) -> void:
 		["panorama", o + Vector3(-52, 24, 38), o + Vector3(0, 0, -6)],
 		["ulice", o + Vector3(-42, 2.0, 1.5), o + Vector3(-5, 3, -9)],
 		["cukrarna", o + Vector3(-13, 1.7, -1.0), o + Vector3(-13, 1.9, -8)],
+		["vyloha_strom", o + Vector3(-16.4, 1.3, -5.6), o + Vector3(-16.9, 1.0, -8.2)],
+		["vyloha_domek", o + Vector3(-9.3, 1.15, -6.3), o + Vector3(-10.2, 0.8, -8.2)],
 		["lazensky_dum", o + Vector3(26, 3.0, 7.0), o + Vector3(26, 4.5, -12)],
 		["strecha", o + Vector3(21, 10.8, -7.5), o + Vector3(24, 7.8, -15.5)],
 		["panely", o + Vector3(19.7, 9.3, -9.6), o + Vector3(19.7, 8.0, -12.6)],

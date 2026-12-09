@@ -632,20 +632,30 @@ func _cafe_xmas_build() -> void:
 		var r := lerpf(0.42, 0.14, tt)
 		d.add("cone7", Transform3D(Basis(Vector3.UP, k * 0.7) * Basis.from_scale(Vector3(r * 2.0, 0.5, r * 2.0)), tp + Vector3(0, 0.38 + tt * 1.1, 0)), XMAS_GREEN.lightened(0.05 * k), 0.06)
 	for k in 26:
-		var tt := _rng.randf()
+		# ozdoba sedí na plášti jednoho patra kužele (ne ve vzduchu)
+		var tier := k % 4
+		var tr := lerpf(0.42, 0.14, tier / 4.0)
+		var f := _rng.randf_range(0.12, 0.55)
 		var a := _rng.randf() * TAU
-		var bp := tp + Vector3(cos(a) * lerpf(0.36, 0.08, tt), 0.25 + tt * 1.25, sin(a) * lerpf(0.36, 0.08, tt))
+		var rr := tr * 0.9 * (1.0 - f) + 0.015
+		var bp := tp + Vector3(cos(a) * rr, 0.38 + tier / 4.0 * 1.1 - 0.25 + f * 0.5, sin(a) * rr)
 		if k % 2 == 0:
 			d.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.07), bp), [XMAS_RED, Color(0.95, 0.8, 0.25), Color(0.85, 0.85, 0.9)][k % 3], 0.0)
 		else:
 			lb.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.035), bp), [Color(1, 0.85, 0.5), Color(1, 0.45, 0.4), Color(0.6, 0.9, 1.0)][k % 3], 0.0)
-	lb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.14, 0.14, 0.05)), tp + Vector3(0, 1.68, 0)), Color(1, 0.85, 0.3), 0.0)
+	lb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.14, 0.14, 0.05)), tp + Vector3(0, 1.5, 0)), Color(1, 0.85, 0.3), 0.0)
 	# perníková chaloupka v pravé výloze
 	var hp := Vector3(c.x + 2.8, 0.56, fz - 0.6)
 	var ginger := Color(0.62, 0.38, 0.2)
 	d.add_box(Vector3(0.7, 0.45, 0.5), hp + Vector3(0, 0.23, 0), ginger, Basis.IDENTITY, 0.0)
 	for e: float in [-1.0, 1.0]:
-		d.add_box(Vector3(0.82, 0.05, 0.36), hp + Vector3(0, 0.56, e * 0.15), Color(0.98, 0.98, 0.98), Basis(Vector3.RIGHT, -e * 0.7), 0.0)
+		d.add_box(Vector3(0.82, 0.05, 0.36), hp + Vector3(0, 0.56, e * 0.14), Color(0.98, 0.98, 0.98), Basis(Vector3.RIGHT, e * 0.7), 0.0)
+	for e: float in [-1.0, 1.0]:
+		# perníkové štíty pod střechou + poleva na hřebeni
+		var gx := hp.x + e * 0.35
+		d.add_tri(Vector3(gx, hp.y + 0.45, hp.z - 0.25), Vector3(gx, hp.y + 0.45, hp.z + 0.25), Vector3(gx, hp.y + 0.67, hp.z), ginger, Vector3(e, 0, 0))
+	d.add_box(Vector3(0.1, 0.16, 0.1), hp + Vector3(0.18, 0.66, -0.08), ginger.darkened(0.1), Basis.IDENTITY, 0.0)
+	d.add_box(Vector3(0.84, 0.03, 0.04), hp + Vector3(0, 0.685, 0), Color(1, 1, 1), Basis.IDENTITY, 0.0)
 	d.add_box(Vector3(0.14, 0.24, 0.02), hp + Vector3(0, 0.13, 0.26), Color(0.4, 0.22, 0.12), Basis.IDENTITY, 0.0)
 	for e: float in [-1.0, 1.0]:
 		d.add_box(Vector3(0.12, 0.12, 0.02), hp + Vector3(e * 0.22, 0.28, 0.26), Color(0.98, 0.85, 0.4), Basis.IDENTITY, 0.0)
