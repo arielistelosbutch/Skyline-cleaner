@@ -29,6 +29,11 @@ const CONTRACT_PATHS := [
 	"res://data/contracts/vm_horizont_finale.tres",
 	"res://data/contracts/vm_panorama_cela.tres",
 	"res://data/contracts/vd_vila.tres",
+	"res://data/contracts/lz_cukrarna.tres",
+	"res://data/contracts/lz_strecha.tres",
+	"res://data/contracts/lz_kostel.tres",
+	"res://data/contracts/lz_sklenik.tres",
+	"res://data/contracts/lz_akvarium.tres",
 ]
 const WINDOW_XP := 10
 
@@ -514,7 +519,7 @@ func _build_offer(spec: Dictionary) -> ContractData:
 	c.title = "%s – %s (%s)" % [who.capitalize() if who.begins_with("p") else who, sit["name"], spec["scope"]]
 	var area := str(cl.get("area", "venkov"))
 	c.building_type = str(cl.get("building", "Rodinný dům na vsi"))
-	c.location = {"predmesti": "Předměstí – Javorov", "mesto": "Město – Brodec", "velkomesto": "Velkoměsto – Horizont", "cesminova": "Cesmínová ulice"}.get(area, "Venkov – Lipová Lhota")
+	c.location = {"predmesti": "Předměstí – Javorov", "mesto": "Město – Brodec", "velkomesto": "Velkoměsto – Horizont", "cesminova": "Cesmínová ulice", "vresna": "Lázně Vřesná"}.get(area, "Venkov – Lipová Lhota")
 	var regular := int(client_done.get(str(spec["client"]), 0)) > 0
 	c.description = "%s píše: „%s“" % [cl.get("who", "Zákazník"), sit["text"]]
 	if regular:

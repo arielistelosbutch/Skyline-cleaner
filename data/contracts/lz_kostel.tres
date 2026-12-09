@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ContractData" format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_data.gd" id="1_c"]
+
+[resource]
+script = ExtResource("1_c")
+id = "lz_kostel"
+title = "Vitráže kostela sv. Vavřince"
+building_type = "Barokní kostel s barevnými vitrážemi"
+location = "Lázně Vřesná – kostel sv. Vavřince"
+description = "Farář prosí o umytí šesti vitráží na bocích kostela. Barevná skla jsou stará a zasazená v olověných pásech – stěrka, kartáč ani tyč na ně nesmí, jen jemný hadr. Na horní část vezmi žebřík. Za odměnu se ti barvy rozsvítí – v noci je kostel osvětlený zevnitř."
+dirt_level_text = "Střední (prach, pavučiny, zaschlé kapky)"
+recommended_equipment = "Jen hadr (nejlépe mikrovlákno) a voda, žebřík"
+reward_money = 4800
+reward_xp = 700
+bonus_goal = "Nepovinné: hotovo do 45 minut práce = +500 Kč."
+window_ids = PackedStringArray("lz_k1", "lz_k2", "lz_k3", "lz_k4", "lz_k5", "lz_k6")
+map_position = Vector2(2028, -2379)
+required_level = 8
+bonus_time_min = 45.0
+bonus_money = 500
+dirt_profile_id = "vitraz_prach"

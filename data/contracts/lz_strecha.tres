@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ContractData" format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_data.gd" id="1_c"]
+
+[resource]
+script = ExtResource("1_c")
+id = "lz_strecha"
+title = "Solární panely a světlíky Lázeňského domu"
+building_type = "Střecha lázeňského domu"
+location = "Lázně Vřesná – Lázeňský dům"
+description = "Správce Lázeňského domu si stěžuje, že solární panely vyrábějí o čtvrtinu míň – jsou pod vrstvou pylu a ptačího trusu. A přes tři střešní světlíky nad vířivkou skoro neprojde světlo. Na střechu vede schodiště z boku domu."
+dirt_level_text = "Střední (pyl, ptačí trus, prach)"
+recommended_equipment = "Houbička nebo stěrka a saponát; na střechu po schodišti z boku domu"
+reward_money = 3600
+reward_xp = 520
+bonus_goal = "Nepovinné: hotovo do 30 minut práce = +400 Kč."
+window_ids = PackedStringArray("lz_s1", "lz_s2", "lz_s3", "lz_s4", "lz_s5", "lz_s6", "lz_s7", "lz_s8", "lz_s9", "lz_s10", "lz_s11")
+map_position = Vector2(2026, -2414)
+required_level = 7
+bonus_time_min = 30.0
+bonus_money = 400
+dirt_profile_id = "solar_strecha"

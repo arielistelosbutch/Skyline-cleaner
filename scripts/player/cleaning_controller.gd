@@ -178,6 +178,15 @@ func begin(w: CleanableWindow, hit_point: Vector3) -> bool:
 	if t == null:
 		Events.toast("Nemáš čím mýt – chybí ti hadr.", "warn")
 		return false
+	if w.fragile and not gentle(t):
+		# vitráž: jen hadr – sám přepne na ten nejjemnější, který hráč má
+		var soft := gentle_tool()
+		if soft == null:
+			Events.toast("Vitráž je křehká – olověné spoje snesou jen hadr. Kup si v obchodě hadr nebo mikrovlákno.", "warn")
+			return false
+		GameState.set_active(soft.id)
+		t = soft
+		Events.toast("Vitráž je křehká – stěrka ani kartáč na ni nesmí. Beru %s." % soft.display_name.to_lower(), "info")
 	_set_tool(t)
 	window = w
 	w.activate()
@@ -245,9 +254,32 @@ func _set_tool(t: ToolData) -> void:
 	_soil_hint = rag_dirt > SOIL_WARN
 
 
+## Etapa 11: na vitráž smí jen hadr (bez tyče).
+static func gentle(t: ToolData) -> bool:
+	return t != null and t.visual == "rag" and t.reach_bonus <= 0.0
+
+
+## Nejlepší vlastněný hadr pro vitráž (mikrovlákno před starým hadrem).
+static func gentle_tool() -> ToolData:
+	var best: ToolData = null
+	for t in GameState.owned_tools("rag"):
+		if gentle(t) and (best == null or t.strength > best.strength):
+			best = t
+	return best
+
+
 ## Přepnutí ručního nástroje přímo v pracovním režimu (kolečko myši).
 func cycle_tool(dir: int) -> void:
 	var owned := GameState.owned_tools("rag")
+	if active and window and window.fragile:
+		var soft: Array[ToolData] = []
+		for t in owned:
+			if gentle(t):
+				soft.append(t)
+		owned = soft
+		if owned.size() < 2:
+			Events.toast("Na vitráž smí jen hadr.", "info")
+			return
 	if owned.size() < 2:
 		return
 	var idx := maxi(0, owned.find(tool))
@@ -542,7 +574,14 @@ func _update_reach() -> void:
 	reach_min = Vector2(maxf(m, feet.x - REACH_SIDE - rb * 0.35), maxf(m, feet.y + REACH_LOW))
 	reach_max = Vector2(minf(bounds_max.x, feet.x + REACH_SIDE + rb * 0.35), minf(bounds_max.y, feet.y + REACH_HIGH + rb))
 	var dist := window.to_local(player.global_position).z
-	reach_valid = reach_max.x > reach_min.x + 0.05 and reach_max.y > reach_min.y + 0.05 and dist > -0.2 and dist < 1.6 + rb * 0.6
+	# šikmé sklo (solární panel, světlík): nohy jsou pod rovinou skla
+	var low := -0.2 if not tilted() else -1.0
+	reach_valid = reach_max.x > reach_min.x + 0.05 and reach_max.y > reach_min.y + 0.05 and dist > low and dist < 1.6 + rb * 0.6
+
+
+## Sklo míří spíš nahoru než do strany (solární panely, střešní světlíky).
+func tilted() -> bool:
+	return window != null and window.normal().y > 0.5
 
 
 func _compute_camera(delta: float) -> void:
@@ -559,6 +598,10 @@ func _compute_camera(delta: float) -> void:
 	var cam_u := feet.x + clampf(look.x - feet.x, -0.32, 0.32)
 	var cam_v := clampf(look.y + 0.06, eye_v - 0.6, eye_v + 0.2 + GameState.reach_bonus(tool) * 0.35)
 	var target_pos := window.plane_to_world(Vector2(cam_u, cam_v), WORK_DISTANCE)
+	if tilted():
+		# nad šikmým sklem se hráč naklání: kamera nad místem mezi ním a hadrem
+		cam_v = clampf(lerpf(look.y, feet.y, 0.3), feet.y - 0.2, look.y)
+		target_pos = window.plane_to_world(Vector2(cam_u, cam_v), WORK_DISTANCE + 0.3)
 	var target_look := window.plane_to_world(look, 0.0)
 	if delta > 0.0:
 		_cam_pos = _cam_pos.lerp(target_pos, 1.0 - exp(-5.0 * delta))
@@ -568,7 +611,8 @@ func _compute_camera(delta: float) -> void:
 		_cam_look = target_look
 	var dir := _cam_look - _cam_pos
 	if dir.length_squared() > 0.0001:
-		camera_xf = Transform3D(Basis.looking_at(dir, Vector3.UP), _cam_pos)
+		var up := Vector3.UP if absf(dir.normalized().y) < 0.97 else window.global_basis.y.normalized()
+		camera_xf = Transform3D(Basis.looking_at(dir, up), _cam_pos)
 
 
 ## Elektrický stěrač: dávkuje přípravek z vlastní nádržky pod lištu, dokud se jezdí.

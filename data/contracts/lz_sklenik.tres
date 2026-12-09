@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ContractData" format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_data.gd" id="1_c"]
+
+[resource]
+script = ExtResource("1_c")
+id = "lz_sklenik"
+title = "Palmový skleník lázeňské zahrady"
+building_type = "Litinový palmový skleník"
+location = "Lázně Vřesná – lázeňská zahrada"
+description = "Ve skleníku rostou palmy, banánovníky a kapradiny. Zvenku je sklo zaprášené pylem, zevnitř na něm zaschly kapky z vlhkého vzduchu. Dvanáct tabulí na průčelí – spodní ze země, na horní řadu vezmi žebřík nebo tyč."
+dirt_level_text = "Střední (pyl, zaschlé kapky, prach)"
+recommended_equipment = "Stěrka nebo teleskopická tyč, saponát, žebřík"
+reward_money = 6000
+reward_xp = 840
+bonus_goal = "Nepovinné: hotovo do 35 minut práce = +600 Kč."
+window_ids = PackedStringArray("lz_p1", "lz_p2", "lz_p3", "lz_p4", "lz_p5", "lz_p6", "lz_p7", "lz_p8", "lz_p9", "lz_p10", "lz_p11", "lz_p12")
+map_position = Vector2(1978, -2386)
+required_level = 9
+bonus_time_min = 35.0
+bonus_money = 600
+dirt_profile_id = "palmovy_sklenik"

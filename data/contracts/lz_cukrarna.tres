@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ContractData" format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_data.gd" id="1_c"]
+
+[resource]
+script = ExtResource("1_c")
+id = "lz_cukrarna"
+title = "Výloha cukrárny Šlehačka"
+building_type = "Cukrárna s velkými výlohami"
+location = "Lázně Vřesná – lázeňská třída"
+description = "Paní Marková z cukrárny na lázeňské třídě chystá vánoční výzdobu, ale přes umatlané výlohy by nikdo neviděl ani dorty. Až budou výlohy čisté, nazdobí je na Vánoce – stromeček, perníková chaloupka a světýlka. Uvidíš to hned, jak dokončíš."
+dirt_level_text = "Střední (otisky prstů, mastnota, odstřik z ulice)"
+recommended_equipment = "Stěrka a saponát, na mastné otisky odmašťovač"
+reward_money = 1900
+reward_xp = 300
+bonus_goal = "Nepovinné: hotovo do 12 minut práce = +250 Kč."
+window_ids = PackedStringArray("lz_c1", "lz_c2", "lz_c3")
+map_position = Vector2(1987, -2410)
+required_level = 6
+bonus_time_min = 12.0
+bonus_money = 250
+dirt_profile_id = "vyloha_mesto"

@@ -62,7 +62,7 @@ func _run() -> void:
 
 	_check_trees_clear_of_windows()
 
-	_check(WindowRegistry.windows.size() == 544, "registrováno 544 omyvatelných oken – základna 3 + vesnice 74 + Předměstí 62 + město 102 + Velkoměsto 288 + vánoční vila 15 (%d)" % WindowRegistry.windows.size())
+	_check(WindowRegistry.windows.size() == 581, "registrováno 581 omyvatelných oken – základna 3 + vesnice 74 + Předměstí 62 + město 102 + Velkoměsto 288 + vánoční vila 15 + Lázně Vřesná 37 (%d)" % WindowRegistry.windows.size())
 	var c := ContractManager.get_contract("novak_bungalow")
 	_check(c != null, "zakázka Bungalov Novákových načtena")
 	for wid in c.window_ids:
@@ -260,6 +260,7 @@ func _run() -> void:
 	await _reaccept(player)
 	await _etapa10(player)
 	await _pekne_myti(player)
+	await _etapa11(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -1580,6 +1581,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "vd":
 		await _shots_vd(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "lz":
+		await _shots_lz(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "ruka":
 		await _shots_ruka(player)
@@ -4984,7 +4988,7 @@ func _etapa9(player: Player) -> void:
 	print("--- Etapa 9 ---")
 	var world: Countryside = main.world
 	var peds := get_tree().get_nodes_in_group("pedestrians")
-	_check(peds.size() == 4, "chodci jsou ve všech čtyřech oblastech (%d)" % peds.size())
+	_check(peds.size() == 5, "chodci jsou ve všech pěti oblastech (%d)" % peds.size())
 	var n_walk := 0
 	var n_dog := 0
 	var n_bike := 0
@@ -5712,3 +5716,182 @@ func _pekne_myti(player: Player) -> void:
 	a.free()
 	b.free()
 	ContractManager.pause_active()
+
+
+func _etapa11(player: Player) -> void:
+	print("--- Etapa 11: Lázně Vřesná ---")
+	var world: Countryside = main.world
+	var spa := world.spa
+	_check(spa != null and spa.is_inside_tree(), "Lázně Vřesná jsou postavené")
+	var counts := {SpaTown.C_CAFE: 3, SpaTown.C_ROOF: 11, SpaTown.C_CHURCH: 6, SpaTown.C_PALM: 12, SpaTown.C_AQUA: 5}
+	for cid in counts:
+		var c := ContractManager.get_contract(cid)
+		_check(c != null and c.window_ids.size() == counts[cid], "zakázka %s má %d oken" % [cid, counts[cid]])
+		if c == null:
+			continue
+		_check(Company.area_of(cid) == SpaTown.AREA_ID, "zakázka %s patří do Lázní (%s)" % [cid, Company.area_of(cid)])
+		var bad := 0
+		for id in c.window_ids:
+			var w := WindowRegistry.find_window(id)
+			if w == null or WorldMap.area_at(Vector2(w.global_position.x, w.global_position.z)) != SpaTown.AREA_ID:
+				bad += 1
+			elif not WindowAccess.can_reach(w) and WindowAccess.tier(w, true) == WindowAccess.NONE:
+				bad += 1
+		_check(bad == 0, "okna zakázky %s existují a dají se umýt (vadných %d)" % [cid, bad])
+	for n in ["Town", "Interiors", "Bulbs", "StainedGlass", "Glossy"]:
+		var mi := spa.get_node_or_null(n) as MeshInstance3D
+		_check(mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0, "Lázně mají vrstvu %s" % n)
+	# autobus až od úrovně 6
+	var lvl := GameState.level
+	var bypass := DebugPanel.bypass
+	DebugPanel.bypass = false
+	GameState.level = 5
+	_check(not world.travel(SpaTown.AREA_ID, player), "do Lázní se na úrovni 5 nejede")
+	GameState.level = 12
+	_check(world.travel(SpaTown.AREA_ID, player), "od úrovně 6 jede autobus do Lázní")
+	DebugPanel.bypass = bypass
+	await _frames(3)
+	_check(player.global_position.distance_to(SpaTown.ORIGIN + SpaTown.ARRIVE) < 0.6, "hráč vystoupí na zastávce v Lázních")
+	var q := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 2, 0), player.global_position - Vector3(0, 3, 0), 1)
+	_check(not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), "na zastávce v Lázních je pevná zem")
+	# vitráž: jen hadr – stěrku sám vymění za hadr, tyč nepomůže
+	GameState.add_item("squeegee_25")
+	GameState.add_item("rag_micro")
+	GameState.add_item("tele_squeegee")
+	GameState.set_active("squeegee_25")
+	ContractManager.accept(SpaTown.C_CHURCH)
+	var k1 := WindowRegistry.find_window("lz_k1")
+	_check(k1.fragile, "okno kostela je křehká vitráž")
+	_check(WindowAccess.tier(k1, true) == WindowAccess.tier(k1, false), "na vitráž teleskopická tyč nepomůže")
+	_stand_before(player, k1, 0.6, 1.0)
+	await _frames(5)
+	player.begin_cleaning(k1, k1.plane_to_world(Vector2(0.6, 0.5)))
+	await _frames(3)
+	_check(player.cleaning.active, "u vitráže začne mytí")
+	_check(player.cleaning.tool != null and CleaningController.gentle(player.cleaning.tool), "na vitráž se sám vezme hadr (%s)" % (player.cleaning.tool.id if player.cleaning.tool else "nic"))
+	player.cleaning.cycle_tool(1)
+	_check(CleaningController.gentle(player.cleaning.tool), "kolečkem na vitráži nejde vzít stěrku")
+	player.end_cleaning()
+	await _frames(5)
+	var sm := SpaTown.stained_mat()
+	_check(float(sm.get_shader_parameter("glow")) > 0.3, "vitráže svítí (glow %.2f)" % float(sm.get_shader_parameter("glow")))
+	ContractManager.pause_active()
+	# střecha: schodiště nahoru, panely a světlíky se myjí ze střechy
+	ContractManager.accept(SpaTown.C_ROOF)
+	spa._to_roof(player)
+	await _frames(20)
+	_check(absf(player.global_position.y - SpaTown.gpos(SpaTown.ROOF_IN).y) < 0.3 and player.is_on_floor(), "hráč stojí na střeše Lázeňského domu (y %.2f)" % player.global_position.y)
+	for id in ["lz_s1", "lz_s9"]:
+		var w := WindowRegistry.find_window(id)
+		_check(WindowAccess.tier(w) <= WindowAccess.CHAIR, "%s jde umýt ze střechy bez žebříku (stupeň %d)" % [id, WindowAccess.tier(w)])
+		var low := w.plane_to_world(Vector2(w.glass_size.x * 0.5, 0.0))
+		player.global_position = Vector3(low.x, SpaTown.ROOF_Y + 0.02, low.z + 0.55)
+		player.yaw = 0.0
+		player.pitch = deg_to_rad(-35.0)
+		player.velocity = Vector3.ZERO
+		player.reset_physics_interpolation()
+		await _frames(8)
+		player.begin_cleaning(w, w.plane_to_world(w.glass_size * 0.5))
+		await _frames(10)
+		_check(player.cleaning.active, "%s: mytí šikmého skla začne" % id)
+		if player.cleaning.active:
+			var cam := player.cleaning.camera_xf
+			_check(cam.origin.y > w.global_position.y + 0.3 and (-cam.basis.z).y < -0.3, "%s: kamera se dívá shora na sklo" % id)
+			var cl0 := w.cleanliness()
+			player.cleaning.debug_press = true
+			for i in 20:
+				player.cleaning.on_mouse_motion(Vector2(12 if i % 2 == 0 else -12, 4))
+				await _frames(1)
+			player.cleaning.debug_press = false
+			_check(w.cleanliness() > cl0 + 0.0005, "%s: šikmé sklo jde umýt (%.4f -> %.4f)" % [id, cl0, w.cleanliness()])
+		player.end_cleaning()
+		await _frames(5)
+	ContractManager.pause_active()
+	# palmový skleník: vchod je otevřený
+	var door := SpaTown.gpos(SpaTown.PALM + Vector3(0, 1.0, -SpaTown.PALM_D * 0.5 - 1.0))
+	var q2 := PhysicsRayQueryParameters3D.create(door, door + Vector3(0, 0, 3.0), 1)
+	_check(player.get_world_3d().direct_space_state.intersect_ray(q2).is_empty(), "do palmového skleníku se dá vejít")
+	# akvárium: vchod otevřený, ryby plavou, okna se myjí ze země
+	var adoor := SpaTown.gpos(SpaTown.AQUA + Vector3(0, 1.0, SpaTown.AQUA_D * 0.5 + 1.0))
+	var q3 := PhysicsRayQueryParameters3D.create(adoor, adoor + Vector3(0, 0, -5.0), 1)
+	_check(player.get_world_3d().direct_space_state.intersect_ray(q3).is_empty(), "do Mořského světa se dá vejít")
+	_check(spa._fish.size() >= 40, "v akváriích plave %d ryb a medúz" % spa._fish.size())
+	player.global_position = SpaTown.gpos(SpaTown.AQUA + Vector3(0, 0.1, 0))
+	player.reset_physics_interpolation()
+	await _frames(3)
+	var f0: Vector3 = (spa._fish[0]["node"] as Node3D).global_position
+	await _frames(20)
+	_check((spa._fish[0]["node"] as Node3D).global_position.distance_to(f0) > 0.001, "ryby v akváriu plavou")
+	var a1 := WindowRegistry.find_window("lz_a1")
+	_check(WindowAccess.tier(a1) <= WindowAccess.CHAIR, "akvárium se myje ze země")
+	# cukrárna: výzdoba až po dokončení
+	_check(not spa.cafe_xmas.visible, "výloha cukrárny je před umytím bez vánoční výzdoby")
+	ContractManager.times_done[SpaTown.C_CAFE] = 1
+	await get_tree().create_timer(0.7).timeout
+	_check(spa.cafe_xmas.visible, "po umytí je výloha cukrárny vánočně nazdobená")
+	ContractManager.times_done.erase(SpaTown.C_CAFE)
+	await get_tree().create_timer(0.7).timeout
+	world.travel("venkov", player)
+	await _frames(2)
+	GameState.level = lvl
+
+
+## Snímky Etapy 11 (CLEARVIEW_SET=lz, výběr LZ_ONLY=a|b, LZ_STATE=spinave|ciste|noc).
+func _shots_lz(player: Player) -> void:
+	GameState.level = 18
+	GameState.day = 6
+	GameState.clock = 11.0
+	var world: Countryside = main.world
+	world.travel(SpaTown.AREA_ID, player)
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	cam.far = 1600.0
+	main.add_child(cam)
+	player.hand.visible = false
+	player.held.visible = false
+	var o := SpaTown.ORIGIN
+	var only := OS.get_environment("LZ_ONLY")
+	var state := OS.get_environment("LZ_STATE")
+	var views := [
+		["panorama", o + Vector3(-52, 24, 38), o + Vector3(0, 0, -6)],
+		["ulice", o + Vector3(-42, 2.0, 1.5), o + Vector3(-5, 3, -9)],
+		["cukrarna", o + Vector3(-13, 1.7, -1.0), o + Vector3(-13, 1.9, -8)],
+		["lazensky_dum", o + Vector3(26, 3.0, 7.0), o + Vector3(26, 4.5, -12)],
+		["strecha", o + Vector3(21, 10.8, -7.5), o + Vector3(24, 7.8, -15.5)],
+		["panely", o + Vector3(19.7, 9.3, -9.6), o + Vector3(19.7, 8.0, -12.6)],
+		["svetliky", o + Vector3(28.5, 4.6, -13.6), o + Vector3(30, 7.3, -17.6)],
+		["kostel", o + Vector3(13, 3.0, 3.5), o + Vector3(28, 7, 20)],
+		["vitraze", o + Vector3(19.6, 2.2, 15.5), o + Vector3(23, 3.0, 22)],
+		["vitraz_blizko", o + Vector3(20.6, 2.9, 18.0), o + Vector3(23, 2.9, 18.0)],
+		["sklenik", o + Vector3(-22, 2.6, 0.5), o + Vector3(-22, 3.2, 14)],
+		["sklenik_uvnitr", o + Vector3(-22, 1.7, 10.2), o + Vector3(-22, 2.4, 17)],
+		["akvarium", o + Vector3(-58, 2.2, -1.5), o + Vector3(-58, 2.6, -10)],
+		["akvarium_uvnitr", o + Vector3(-58, 1.65, -10.6), o + Vector3(-58, 1.4, -19.5)],
+		["akvarium_bok", o + Vector3(-56.5, 1.6, -14.8), o + Vector3(-64.2, 1.45, -14.8)],
+		["meduzy", o + Vector3(-62.4, 1.6, -12.8), o + Vector3(-62.4, 1.5, -9.3)],
+		["kolonada", o + Vector3(3, 1.8, -3.5), o + Vector3(3, 1.9, -13)],
+		["park", o + Vector3(4, 4.5, 3.5), o + Vector3(4, 0.5, 16)],
+	]
+	var want := func(n: String) -> bool: return only == "" or Array(only.split("|")).has(n)
+	var states := ["spinave", "ciste", "noc"] if state == "" else Array(state.split("|"))
+	for st in states:
+		if st != "spinave":
+			for cid in [SpaTown.C_CAFE, SpaTown.C_ROOF, SpaTown.C_CHURCH, SpaTown.C_PALM, SpaTown.C_AQUA]:
+				for id in ContractManager.get_contract(cid).window_ids:
+					var w := WindowRegistry.find_window(id)
+					w.activate()
+					w.mask.clear_all()
+					w.mask.flush()
+			ContractManager.times_done[SpaTown.C_CAFE] = 1
+		Settings.day_cycle = true
+		GameState.clock = 21.5 if st == "noc" else 11.0
+		for v in views:
+			if not want.call(str(v[0])):
+				continue
+			if st == "noc" and not str(v[0]) in ["ulice", "cukrarna", "kostel", "vitraze", "vitraz_blizko", "akvarium_uvnitr", "sklenik", "lazensky_dum", "panorama"]:
+				continue
+			_look(player, v[1] - Vector3(0, 1.65, 0), v[2])
+			cam.current = true
+			cam.global_transform = Transform3D(Basis.looking_at(v[2] - v[1], Vector3.UP), v[1])
+			await _frames(30)
+			await _shot("lz_%s_%s" % [v[0], st])

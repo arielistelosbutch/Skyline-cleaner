@@ -24,6 +24,7 @@ var suburb: Suburb
 var city: City
 var metropolis: Metropolis
 var xmas: XmasStreet
+var spa: SpaTown
 var base: CompanyBase
 var sun: DirectionalLight3D
 var weather: Weather
@@ -111,8 +112,8 @@ func _ready() -> void:
 
 
 ## Počet oblastí, které se staví zvlášť (Předměstí, Město, Velkoměsto).
-const AREA_STEPS := 4
-const AREA_LABELS := ["Předměstí Javorov", "Město Brodec", "Velkoměsto Horizont", "Cesmínová ulice"]
+const AREA_STEPS := 5
+const AREA_LABELS := ["Předměstí Javorov", "Město Brodec", "Velkoměsto Horizont", "Cesmínová ulice", "Lázně Vřesná"]
 ## true = oblasti postaví volající po krocích přes build_area().
 var defer_areas := false
 ## Během zahřívání shaderů kamera menu nekrouží (řídí ji main.gd).
@@ -147,6 +148,11 @@ func build_area(k: int) -> void:
 			xmas = XmasStreet.new()
 			xmas.name = "XmasStreet"
 			add_child(xmas)
+		4:
+			# Etapa 11 – Lázně Vřesná (daleko na severovýchod).
+			spa = SpaTown.new()
+			spa.name = "SpaTown"
+			add_child(spa)
 
 
 func _process(delta: float) -> void:
@@ -924,17 +930,22 @@ func _street_props() -> void:
 	pb.add_box(Vector3(0.5, 0.65, 0.05), Vector3(bx + 4.8, 1.7, -5.55), Color(0.2, 0.45, 0.75))
 	pb.add_box(Vector3(0.08, 2.2, 0.08), Vector3(bx + 6.0, 1.1, -5.6), Color(0.5, 0.5, 0.52))
 	pb.add_box(Vector3(0.5, 0.65, 0.05), Vector3(bx + 6.0, 1.7, -5.55), Color(0.15, 0.5, 0.25))
+	pb.add_box(Vector3(0.08, 2.2, 0.08), Vector3(bx + 7.2, 1.1, -5.6), Color(0.5, 0.5, 0.52))
+	pb.add_box(Vector3(0.5, 0.65, 0.05), Vector3(bx + 7.2, 1.7, -5.55), Color(0.2, 0.32, 0.5))
 	pb.to_instance(self, "BusPosts")
 	var bus_xmas := SimpleInteractable.create("[E] Vánoční autobus do Cesmínové ulice (zakázka od úrovně %d)" % XmasStreet.UNLOCK_LEVEL, func(p): bus_travel(XmasStreet.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 6.0, 1.1, -5.6))
 	bus_xmas.name = "BusStopVillageXmas"
 	add_child(bus_xmas)
+	var bus_spa := SimpleInteractable.create("[E] Autobus do Lázní Vřesná (zakázky od úrovně %d)" % SpaTown.UNLOCK_LEVEL, func(p): bus_travel(SpaTown.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 7.2, 1.1, -5.6))
+	bus_spa.name = "BusStopVillageSpa"
+	add_child(bus_spa)
 	var bus_metro := SimpleInteractable.create("[E] Autobus do Velkoměsta Horizont (zakázky od úrovně %d)" % Metropolis.UNLOCK_LEVEL, func(p): bus_travel(Metropolis.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 4.8, 1.1, -5.6))
 	bus_metro.name = "BusStopVillageMetro"
 	add_child(bus_metro)
 	var bus_city := SimpleInteractable.create("[E] Autobus do Brodce – Město (zakázky od úrovně %d)" % City.UNLOCK_LEVEL, func(p): bus_travel(City.AREA_ID, p), Vector3(0.6, 2.2, 0.4), Vector3(bx + 3.6, 1.1, -5.6))
 	bus_city.name = "BusStopVillageCity"
 	add_child(bus_city)
-	for lt: Array in [["Javorov", bx + 2.4], ["Brodec", bx + 3.6], ["Horizont", bx + 4.8], ["Cesmínová", bx + 6.0]]:
+	for lt: Array in [["Javorov", bx + 2.4], ["Brodec", bx + 3.6], ["Horizont", bx + 4.8], ["Cesmínová", bx + 6.0], ["Vřesná", bx + 7.2]]:
 		var tl := Label3D.new()
 		tl.text = lt[0]
 		tl.font_size = 22
@@ -1364,6 +1375,8 @@ func stop_point(area: String) -> Vector3:
 		return City.ORIGIN + City.ARRIVE
 	if area == XmasStreet.AREA_ID:
 		return XmasStreet.ORIGIN + XmasStreet.ARRIVE
+	if area == SpaTown.AREA_ID:
+		return SpaTown.ORIGIN + SpaTown.ARRIVE
 	return Vector3(BUS_X + 3.1, 0.05, -4.4)
 
 
@@ -1377,6 +1390,8 @@ func stop_lane_z(area: String) -> float:
 		return City.ORIGIN.z - 2.75
 	if area == XmasStreet.AREA_ID:
 		return XmasStreet.ORIGIN.z - 2.0
+	if area == SpaTown.AREA_ID:
+		return SpaTown.ORIGIN.z - 2.0
 	return -1.5
 
 
@@ -1394,6 +1409,9 @@ func _travel_allowed(area: String) -> bool:
 		return false
 	if area == XmasStreet.AREA_ID and GameState.level < XmasStreet.UNLOCK_LEVEL:
 		Events.toast("Vánoční vilu v Cesmínové ulici svěří jen zkušené firmě. Vrať se na úrovni %d." % XmasStreet.UNLOCK_LEVEL, "info")
+		return false
+	if area == SpaTown.AREA_ID and GameState.level < SpaTown.UNLOCK_LEVEL:
+		Events.toast("V Lázních Vřesná zatím tvou firmu neznají. Od úrovně %d se ozve cukrárna, lázeňský dům, kostel i akvárium." % SpaTown.UNLOCK_LEVEL, "info")
 		return false
 	return true
 
@@ -1428,6 +1446,11 @@ func travel(area: String, player, van_dest: String = "") -> bool:
 		yaw = XmasStreet.ARRIVE_YAW
 		lad_spot = XmasStreet.ORIGIN + XmasStreet.LADDER_SPOT
 		place = "Cesmínová ulice"
+	elif area == SpaTown.AREA_ID:
+		dest = SpaTown.ORIGIN + SpaTown.ARRIVE
+		yaw = SpaTown.ARRIVE_YAW
+		lad_spot = SpaTown.ORIGIN + SpaTown.LADDER_SPOT
+		place = "Lázně Vřesná – Lázeňská třída"
 	else:
 		dest = Vector3(BUS_X + 3.1, 0.05, -4.4)
 		yaw = PI * 0.5
@@ -1501,5 +1524,5 @@ func van_travel(dest: String, player, animate: bool = false) -> bool:
 		player.reset_physics_interpolation()
 		player._safe_hist.clear()
 		player._air_top = CompanyBase.BASE_SPOT.y
-	Events.toast("Dodávka tě odvezla: %s." % {"zakladna": "základna – garáž", "venkov": "Lipová Lhota – náves", "predmesti": "Javorov – Předměstí", "mesto": "Brodec – Hlavní třída", "velkomesto": "Horizont – Hlavní bulvár", "cesminova": "Cesmínová ulice"}.get(dest, dest), "success")
+	Events.toast("Dodávka tě odvezla: %s." % {"zakladna": "základna – garáž", "venkov": "Lipová Lhota – náves", "predmesti": "Javorov – Předměstí", "mesto": "Brodec – Hlavní třída", "velkomesto": "Horizont – Hlavní bulvár", "cesminova": "Cesmínová ulice", "vresna": "Lázně Vřesná"}.get(dest, dest), "success")
 	return true
