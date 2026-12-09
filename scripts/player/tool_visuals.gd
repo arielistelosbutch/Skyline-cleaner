@@ -95,6 +95,30 @@ static func flat_hand(b: MeshBuilder, at: Vector3) -> void:
 	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.022), t1), GLOVE_PALM, 0.0)
 
 
+## Dlaň nahoru: ruka drží hadr zespodu, prsty a palec se ohýbají nahoru přes látku.
+static func palm_up_hand(b: MeshBuilder, at: Vector3) -> void:
+	palm(b, Transform3D(Basis(Vector3.FORWARD, PI), at))
+	for f in 4:
+		var x := 0.03 - f * 0.02
+		var length: float = [0.05, 0.058, 0.055, 0.045][f]
+		var k0 := at + Vector3(x, -0.002, -0.038)
+		var k1 := k0 + Vector3((1.5 - f) * 0.004, 0.004, -length * 0.55)
+		var k2 := k1 + Vector3((1.5 - f) * 0.003, 0.012, -length * 0.4)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.022), k0), GLOVE, 0.0)
+		_limb(b, k0, k1, 0.0095, GLOVE)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.019), k1), GLOVE, 0.0)
+		_limb(b, k1, k2, 0.0088, GLOVE)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.017), k2), GLOVE_PALM, 0.0)
+	# palec z boku přes hadr, přidržuje ho shora
+	var t0 := at + Vector3(0.04, 0.002, 0.0)
+	var t1 := t0 + Vector3(0.012, 0.022, -0.02)
+	var t2 := t1 + Vector3(-0.016, 0.01, -0.016)
+	_limb(b, t0, t1, 0.012, GLOVE)
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.022), t1), GLOVE, 0.0)
+	_limb(b, t1, t2, 0.011, GLOVE)
+	b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.02), t2), GLOVE_PALM, 0.0)
+
+
 ## Předloktí od zápěstí ke kameře: oranžová manžeta rukavice a rukáv pracovní bundy.
 static func forearm(b: MeshBuilder, wrist: Vector3, toward: Vector3) -> void:
 	var d := (toward - wrist).normalized()
@@ -190,20 +214,21 @@ static func held(t: ToolData) -> Node3D:
 			forearm(b, Vector3(0.012, -0.06, 0.0), Vector3(0.012, -0.06, 0.0) + arm_dir)
 			root.add_child(_mi(b.commit()))
 		_:
-			# hadr pod dlaní s fyzikou látky – okraje visí a houpou se při chůzi a otáčení
+			# hadr přehozený přes dlaň (ruka ho drží zespodu) s fyzikou látky –
+			# okraje visí přes prsty a hranu dlaně a houpou se při chůzi a otáčení
 			var micro := t.id == "rag_micro"
 			var cloth := ClothRag.new(Vector2(0.27, 0.24) if micro else Vector2(0.25, 0.22), "micro" if micro else "rag")
 			cloth.plane = Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, 0.25)
-			cloth.pin_center = Vector2(0.01, -0.01)
-			cloth.pin_radii = Vector2(0.075, 0.07)
+			cloth.pin_center = Vector2(0.0, 0.025)
+			cloth.pin_radii = Vector2(0.055, 0.07)
 			cloth.repin()
 			cloth.auto = true
-			var lift := Vector3(0, 0.05, 0)
-			cloth.auto_offset = Transform3D(Basis.IDENTITY, Vector3(0, 0.012, 0.0) + lift)
+			var lift := Vector3(0, 0.035, 0)
+			cloth.auto_offset = Transform3D(Basis.IDENTITY, Vector3(0, 0.035, 0.0) + lift)
 			cloth.mat.albedo_color = t.color
 			root.add_child(cloth)
 			var rb := MeshBuilder.new(3)
-			flat_hand(rb, Vector3(0.0, 0.035, 0.01) + lift)
+			palm_up_hand(rb, Vector3(0.0, 0.012, 0.01) + lift)
 			forearm(rb, Vector3(0.01, 0.03, 0.07) + lift, Vector3(0.01, 0.03, 0.07) + lift + arm_dir)
 			root.add_child(_mi(rb.commit()))
 	if t.auto_dose > 0.0:

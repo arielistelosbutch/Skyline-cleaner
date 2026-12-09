@@ -6220,6 +6220,11 @@ func _shots_mech(player: Player) -> void:
 		for k in 5:
 			gifts.spawn("obrazek", "Paní Svobodová")
 			gifts._take(player)
+		if _shot_dir != "":
+			var grid := Image.create(960, 480, false, Image.FORMAT_RGB8)
+			for t in NeighbourGifts.DRAWING_THEMES:
+				grid.blit_rect(NeighbourGifts.drawing_image(100 + t * 37, t), Rect2i(0, 0, 320, 240), Vector2i((t % 3) * 320, (t / 3) * 240))
+			grid.save_png(_shot_dir.path_join("m_obrazky_motivy.png"))
 		gifts.spawn("kolac", "Paní Marešová")
 		_look(player, Vector3(-37.6, 0.02, -7.6), NeighbourGifts.SPOT + Vector3(0, 0.15, 0))
 		await _frames(40)

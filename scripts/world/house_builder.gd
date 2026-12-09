@@ -964,7 +964,13 @@ func _window_dressing(sx: Transform3D, style: String, o: Dictionary, rng: Random
 				_sbox(sx, Vector3(0.1, ch, 0.05), Vector3(cu + e * (f - 1) * 0.07, v0 - 0.25 + ch * 0.5, -T - 0.14 - f * 0.012), cc.darkened(f * 0.07))
 	# věci na parapetu
 	var slots := int(w / 0.45)
+	var step := (w - 0.5) / maxf(slots, 1)
+	var skip := false
+	var had_cat := false
 	for k in slots:
+		if skip:
+			skip = false
+			continue
 		var su := u0 + 0.25 + (w - 0.5) * (float(k) + 0.5) / slots
 		var top := v0 + 0.02
 		var z := -T - 0.1
@@ -979,8 +985,12 @@ func _window_dressing(sx: Transform3D, style: String, o: Dictionary, rng: Random
 				var fc := Color.from_hsv(rng.randf(), 0.6, 0.95)
 				for q in 4:
 					_prim(sx, "sphere", Vector3.ONE * 0.06, Vector3(su + rng.randf_range(-0.07, 0.07), top + 0.3 + rng.randf() * 0.04, z + rng.randf_range(-0.05, 0.05)), fc)
-		elif r < 0.5 and not office:
-			# spící kočka (stočená do klubíčka)
+		elif r < 0.5 and not office and not had_cat and (step >= 0.45 or k + 1 < slots):
+			# spící kočka (stočená do klubíčka); zabere i místo vedle, ať se s ničím nepřekrývá
+			had_cat = true
+			if step < 0.45:
+				su += step * 0.5
+				skip = true
 			var cat: Color = CAT_COLORS[rng.randi() % CAT_COLORS.size()]
 			_prim(sx, "sphere", Vector3(0.34, 0.15, 0.2), Vector3(su, top + 0.075, z), cat)
 			_prim(sx, "sphere", Vector3(0.14, 0.12, 0.13), Vector3(su + 0.14, top + 0.1, z + 0.02), cat)
