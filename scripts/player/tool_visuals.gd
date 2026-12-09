@@ -227,6 +227,9 @@ static func held(t: ToolData) -> Node3D:
 			pivot.position = wrist
 			pivot.rotation = Vector3(0, 0, deg_to_rad(40.0))
 			root.add_child(pivot)
+			# ladění [F3]: natočení se přidá k pěsti kolem zápěstí, předloktí zůstane
+			pivot.set_meta("base_rot", pivot.rotation)
+			root.set_meta("tune_pivot", pivot)
 			var fist := fist_w - wrist
 			cloth.plane = Basis(Vector3.UP, 0.35)
 			cloth.pin_center = Vector2(0.0, cloth.size.y * 0.5 - 0.012)

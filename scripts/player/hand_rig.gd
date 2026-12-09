@@ -330,9 +330,9 @@ func pose(c: CleaningController, delta: float) -> void:
 		wrist = palm.global_transform * WRIST_LOCAL
 
 	# rameno vpravo pod kamerou; nadloktí vjíždí do obrazu z pravého okraje
-	var shoulder := cam.origin + cam.basis * (Vector3(0.34, -0.6, 0.12) if _tele else Vector3(0.3, -0.34, 0.06))
+	var shoulder := cam.origin + cam.basis * (Vector3(0.34, -0.6, 0.12) if _tele else HandTune.shoulder())
 	last_reach = shoulder.distance_to(wrist)
-	var elbow := arm_ik(shoulder, wrist, UPPER_LEN, FOREARM_LEN, cam.basis.x * 1.0 - cam.basis.y * 0.15)
+	var elbow := arm_ik(shoulder, wrist, HandTune.arm_f("upper"), HandTune.arm_f("forearm"), cam.basis.x * 1.0 - cam.basis.y * HandTune.arm_f("elbow_down"))
 	_place_limb(forearm, wrist, elbow)
 	_place_limb(upper_arm, elbow, shoulder)
 	elbow_ball.global_position = elbow

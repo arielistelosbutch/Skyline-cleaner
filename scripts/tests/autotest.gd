@@ -5626,6 +5626,19 @@ func _shots_ruka(player: Player) -> void:
 	await _frames(5)
 	ContractManager.accept("novak_bungalow")
 	var w := WindowRegistry.find_window("novak_w1_obyvak")
+	if OS.get_environment("RUKA_F3") != "":
+		var dbg := get_tree().root.find_child("DebugPanel", true, false) as DebugPanel
+		_look(player, Vector3(-28.0, 0.02, -2.0), Vector3(-10.0, 0.6, -2.0))
+		player.hold("rag_old")
+		await _frames(10)
+		dbg.toggle()
+		await _frames(5)
+		dbg._tool_sliders[2].value = 15.0
+		await _frames(15)
+		await _shot("r_f3_ruka")
+		dbg._tool_sliders[2].value = 0.0
+		dbg.toggle()
+		return
 	if OS.get_environment("RUKA_GIF") != "":
 		for gid in OS.get_environment("RUKA_GIF").split("|"):
 			await _ruka_gif(player, w, gid)
@@ -5725,6 +5738,12 @@ func _ruka_gif(player: Player, w: CleanableWindow, id: String) -> void:
 ## Pěkné mytí: hadr s fyzikou látky, tíha nasáklého hadru, kapky na skle.
 func _pekne_myti(player: Player) -> void:
 	print("--- Pěkné mytí: hadr, tíha, kapky ---")
+	# ladění ruky [F3]: úprava jednoho nástroje nerozhodí ostatní
+	HandTune.set_tool("sponge", Vector3(0, 0, 12), Vector3(0.01, 0, 0))
+	_check(HandTune.rot_deg("sponge").z == 12.0 and HandTune.rot_deg("rag_old").is_zero_approx() and HandTune.pos("squeegee_25").is_zero_approx(), "ladění ruky platí jen pro jeden nástroj")
+	_check(HandTune.to_json().contains("sponge"), "hodnoty ruky jdou zkopírovat")
+	HandTune.set_tool("sponge", Vector3.ZERO, Vector3.ZERO)
+	_check(not HandTune.tools.has("sponge") and is_equal_approx(HandTune.arm_f("upper"), HandRig.UPPER_LEN), "vynulování nástroje; paže má výchozí délky")
 	# loket: na plný dosah napnutý, u těla zalomený, kosti drží délku
 	var sh := Vector3.ZERO
 	var e_far := HandRig.arm_ik(sh, Vector3(0, 0, -1.2), HandRig.UPPER_LEN, HandRig.FOREARM_LEN, Vector3.RIGHT)
