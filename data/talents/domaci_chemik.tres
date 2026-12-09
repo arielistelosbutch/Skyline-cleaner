@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TalentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/talents/talent_data.gd" id="1_t"]
+
+[resource]
+script = ExtResource("1_t")
+id = "domaci_chemik"
+display_name = "Domácí chemik"
+description = "Míchání v dílně: do lahve se vejde o dávku víc a každá složka účinkuje o 15 % silněji (2. úroveň: o 2 dávky víc, +30 %)."
+branch = "zrucnost"
+tier = 3
+column = 1
+cost = 1
+max_rank = 2
+requires = PackedStringArray("setrna_pece")
+effect = "mix_power"
+values = PackedFloat32Array(1.15, 1.3)
+stage = 6

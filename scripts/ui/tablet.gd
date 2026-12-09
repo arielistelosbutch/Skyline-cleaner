@@ -315,7 +315,7 @@ func _contracts() -> void:
 			money_txt += "  ·  stálý klient: úklid každé %s" % Company.weekday_name(int(Company.regulars[id]))
 		_row(v, "Odměna", money_txt)
 		_row(v, "Zkušenosti", "%d XP (+%d XP za každé okno)" % [ContractManager.reward_xp(id), ContractManager.WINDOW_XP])
-		var bonus := c.bonus_goal
+		var bonus := c.bonus_goal if not Settings.zen else "Žádné – zenový režim, nikam se nespěchá."
 		var left := ContractManager.bonus_time_left(id)
 		if st == "active" or st == "paused":
 			if left == INF:
@@ -445,6 +445,9 @@ func _inventory() -> void:
 			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			v.add_child(d)
 			v.add_child(UITheme.label(ShopPanel.tool_stats(t.id), 14, UITheme.ACCENT_DARK))
+			if GameState.wears(t) and not Settings.zen:
+				var cond := GameState.condition(t.id)
+				v.add_child(UITheme.label("Stav nástroje %d %%%s" % [cond, "  ·  výměna (%s) u pracovního stolu v garáži nebo v obchodě – Servis" % GameState.wear_part(t) if cond <= 60 else ""], 14, UITheme.TEXT_SOFT if cond > 60 else UITheme.WARN))
 	_content.add_child(UITheme.label("Vybavení", 20, UITheme.ACCENT_DARK, true))
 	for id in GameState.inventory:
 		if GameState.get_tool(id):
@@ -644,7 +647,7 @@ func _album() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	_content.add_child(tabs)
-	for opt: Array in [["odznaky", "Odznaky (%d / %d)" % [Company.badges.size(), Company.BADGES.size()]], ["album", "Album firmy (%d)" % Company.album.size()]]:
+	for opt: Array in [["odznaky", "Odznaky (%d / %d)" % [Company.badges.size(), Company.BADGES.size()]], ["album", "Album firmy (%d)" % Company.album.size()], ["vzkazy", "Vzkazy od sousedů (%d)" % Company.notes.size()]]:
 		var tb := Button.new()
 		tb.text = opt[1]
 		tb.toggle_mode = true
@@ -657,8 +660,47 @@ func _album() -> void:
 		tabs.add_child(tb)
 	if _album_tab == "odznaky":
 		_badges_grid()
+	elif _album_tab == "vzkazy":
+		_notes_list()
 	else:
 		_album_pages()
+
+
+## Vzkazy a dárky od sousedů (koláče, obrázky od dětí) – nejnovější nahoře.
+func _notes_list() -> void:
+	if Company.notes.is_empty():
+		var l := UITheme.label("Zatím tu nic není. Spokojení sousedé ti občas nechají na základně něco dobrého nebo obrázek od dětí – a k tomu pár slov.", 16, UITheme.TEXT_SOFT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_content.add_child(l)
+		return
+	for i in range(Company.notes.size() - 1, -1, -1):
+		var n: Dictionary = Company.notes[i]
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UITheme.box(Color(1.0, 0.98, 0.9), 10, 16, 14, Color(0.88, 0.8, 0.62), 1))
+		_content.add_child(p)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 16)
+		p.add_child(h)
+		var tex := Company.load_photo(str(n.get("photo", "")))
+		if tex:
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+			tr.custom_minimum_size = Vector2(200, 150)
+			h.add_child(tr)
+		else:
+			var icon := UITheme.label(NeighbourGifts.icon(str(n.get("kind", ""))), 18, Color(0.6, 0.4, 0.15), true)
+			icon.custom_minimum_size = Vector2(90, 0)
+			h.add_child(icon)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(UITheme.label(str(n.get("from", "")), 18, UITheme.TEXT, true))
+		var t := UITheme.label("„%s“" % str(n.get("text", "")), 16, UITheme.TEXT)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(t)
+		v.add_child(UITheme.label("Den %d" % int(n.get("day", 1)), 14, UITheme.TEXT_SOFT))
 
 
 func _badges_grid() -> void:
@@ -726,7 +768,13 @@ func _album_pages() -> void:
 		h.add_theme_constant_override("separation", 18)
 		p.add_child(h)
 		var tex := Company.load_photo(str(e.get("photo", "")))
-		if tex:
+		if tex and str(e.get("before", "")) != "" and FileAccess.file_exists(str(e["before"])):
+			# fotka před a po: čáru posuneš myší
+			var ba := BeforeAfter.from_paths(str(e["before"]), str(e["photo"]), Vector2(352, 198))
+			ba.interactive = true
+			ba.tooltip_text = "Před a po – přejeď myší po fotce"
+			h.add_child(ba)
+		elif tex:
 			var tr := TextureRect.new()
 			tr.texture = tex
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -756,7 +804,7 @@ func _album_pages() -> void:
 		v.add_child(UITheme.label(when, 15, UITheme.TEXT_SOFT))
 		if e.get("kind") == "zakazka":
 			v.add_child(UITheme.label("%d oken  ·  %s" % [int(e.get("windows", 0)), UITheme.money(int(e.get("money", 0)))], 15, UITheme.ACCENT_DARK))
-			v.add_child(UITheme.label("Pamětní list: zakázka poprvé hotová.", 14, UITheme.TEXT_SOFT))
+			v.add_child(UITheme.label("Pamětní list: zakázka poprvé hotová." + ("  Přejeď myší po fotce – před a po." if str(e.get("before", "")) != "" else ""), 14, UITheme.TEXT_SOFT))
 
 
 ## Vzhled firmy: lak dodávky, polep a pracovní oblečení. Koupená volba zůstává,

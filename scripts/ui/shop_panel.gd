@@ -93,6 +93,10 @@ func refresh() -> void:
 
 ## Karty zboží jedné kategorie. can_buy = false → jen katalog (tablet).
 static func build_catalog(parent: VBoxContainer, category: String, can_buy: bool, on_change: Callable) -> void:
+	if category == "Servis":
+		# péče o nástroje: výměna gumy stěrky, hadru, houbičky… (i daleko od základny)
+		WorkshopPanel.build_service(parent, can_buy, on_change)
+		return
 	var items := Shop.catalog(category)
 	for it in items:
 		var id: String = it["id"]

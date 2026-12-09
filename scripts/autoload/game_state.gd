@@ -41,6 +41,7 @@ const ITEMS := {
 	"base_garden": {"name": "Firemní zahrada", "category": "Firma", "desc": "Zahrada za garáží: vyvýšené záhony se zeleninou, jabloň, kvetoucí záhon, krmítko pro ptáky, kompost a lavička s výhledem k rybníku. Na lavičce si [E] dáš pauzu – v noci si počkáš do rána.", "price": 6000, "level": 4, "rep": 2, "order": 63},
 	"base_office": {"name": "Firemní kancelář", "category": "Firma", "desc": "Malá kancelář vedle garáže: stůl s počítačem, kávovar, gauč a květiny. Ozve se o jednu poptávku víc a firma zvládne o dva stálé klienty víc. Počítač [E] otevře tablet.", "price": 18000, "level": 8, "rep": 3, "order": 64},
 	"base_trophies": {"name": "Vitrína trofejí", "category": "Firma", "desc": "Prosklená vitrína v kanceláři. Za každý získaný odznak v ní přibude trofej – bronzová medaile, stříbrný nebo zlatý pohár. [E] otevře album a odznaky.", "price": 3500, "level": 8, "rep": 3, "order": 65, "requires": "base_office"},
+	"mix_kit": {"name": "Míchací sada", "category": "Chemie", "desc": "Odměrky, nálevka, váha a lahvičky se složkami na pracovní stůl v garáži. U stolu [E] si pak namícháš vlastní přípravek – víc pěny, déle mokré sklo, citrus na mastnotu, vůni – a pojmenuješ si ho. S talenty z větve Zručnost i ULTRA přípravek.", "price": 650, "level": 4, "rep": 2, "order": 20},
 	"sprayer_wide": {"name": "Rozprašovač s nastavitelnou tryskou", "category": "Nástroje", "desc": "Lepší tryska pro všechny přípravky: nástřik pokryje o 35 % větší plochu.", "price": 320, "level": 1, "rep": 2, "order": 9},
 }
 
@@ -77,6 +78,13 @@ var clock := 8.0
 var day := 0
 ## Vzhled firmy: barva dodávky, pracovní oblečení, polep (id volby).
 var cosmetics := {}
+## Péče o nástroje: opotřebení ručních nástrojů 0..1 (guma stěrky, hadr, štětiny…).
+## Roste pomalu s umytými okny, opotřebovaný nástroj čistí jen o trochu hůř – nikdy
+## nepřestane fungovat. Vymění se v dílně (pracovní stůl v garáži) nebo v obchodě.
+var wear := {}
+## Vlastní přípravky namíchané v dílně (recepty, z nich se staví ToolData "mix_N").
+var mixes: Array = []
+var _wear_warned := {}
 
 var _tools := {}
 var tool_order: Array[String] = []
@@ -110,6 +118,9 @@ func reset() -> void:
 	clock = 8.0
 	day = 0
 	cosmetics = {}
+	wear = {}
+	_wear_warned = {}
+	_clear_mixes()
 	if is_inside_tree() and has_node("/root/Talents"):
 		Talents.reset()
 	if is_inside_tree() and has_node("/root/Company"):
@@ -277,6 +288,8 @@ func clean_mult(t: ToolData = null) -> float:
 	var m := Talents.mult("clean_mult")
 	if t and t.electric:
 		m *= Talents.mult("electric")
+	if t:
+		m *= wear_mult(t)
 	return m
 
 
@@ -324,6 +337,10 @@ func reward_multiplier() -> float:
 		m *= 1.05
 	if Settings.perfectionist:
 		m *= PERFECTIONIST_BONUS
+	# vlastní přípravek s vůní: zákazníkům se líbí, jak to u nich voní
+	var sp := spray_tool()
+	if sp and str(sp.get_meta("scent", "")) != "":
+		m *= Mixing.SCENT_BONUS
 	return m
 
 
@@ -437,6 +454,8 @@ func tank_max() -> float:
 
 ## Spotřebuje jeden nástřik. Prázdná nádržka = false (a jednou za čas upozornění).
 func use_tank() -> bool:
+	if Settings.zen:
+		return true   # zenový režim: rozprašovač se nevyprázdní
 	if tank < 1.0:
 		var now := Time.get_ticks_msec()
 		if now - _empty_warn_t > 4000:
@@ -463,6 +482,8 @@ func washer_max() -> float:
 
 ## Spotřebuje `dt` sekund dávkování stěrače. Vrací false, když je nádržka prázdná.
 func use_washer(dt: float) -> bool:
+	if Settings.zen:
+		return true
 	if washer <= 0.0:
 		return false
 	washer = maxf(0.0, washer - dt)
@@ -490,6 +511,7 @@ func to_dict() -> Dictionary:
 		"robot_units": robot_units.duplicate(),
 		"tutorial_step": tutorial_step,
 		"clock": clock, "day": day, "cosmetics": cosmetics.duplicate(),
+		"wear": wear.duplicate(), "mixes": mixes.duplicate(true),
 	}
 
 
@@ -505,6 +527,13 @@ func from_dict(d: Dictionary) -> void:
 	clock = clampf(float(d.get("clock", 9.0)), 0.0, 23.99)
 	day = maxi(0, int(d.get("day", 2)))
 	cosmetics = (d.get("cosmetics", {}) as Dictionary).duplicate()
+	# vlastní přípravky se musí postavit dřív, než se ověří inventář a vybraný přípravek
+	for r in d.get("mixes", []):
+		if r is Dictionary:
+			register_mix(r, false)
+	var wd: Dictionary = d.get("wear", {})
+	for k in wd:
+		wear[str(k)] = clampf(float(wd[k]), 0.0, 1.0)
 	inventory.clear()
 	for it in d.get("inventory", START_INVENTORY):
 		inventory.append(str(it))
@@ -550,3 +579,125 @@ func from_dict(d: Dictionary) -> void:
 	Events.money_changed.emit(money, 0)
 	Events.xp_changed.emit(xp, level, 0)
 	Events.inventory_changed.emit()
+
+
+# ------------------------------------------------------------------ péče o nástroje
+
+## Opotřebení za jedno umyté okno (nástroj vydrží zhruba 45 oken, než je potřeba ho vyměnit).
+const WEAR_PER_WINDOW := 1.0 / 45.0
+## Od kolika procent opotřebení se to hráči jemně připomene.
+const WEAR_WARN := 0.75
+
+
+## Opotřebovává se jen ruční nástroj (prst ne).
+func wears(t: ToolData) -> bool:
+	return t != null and t.kind == "rag" and t.id != "finger"
+
+
+func tool_wear(id: String) -> float:
+	return float(wear.get(id, 0.0))
+
+
+## Stav nástroje v procentech (100 = nový).
+func condition(id: String) -> int:
+	return int(round((1.0 - tool_wear(id)) * 100.0))
+
+
+## Opotřebovaný nástroj čistí nejvýš o 18 % pomaleji – nikdy nepřestane fungovat.
+func wear_mult(t: ToolData) -> float:
+	if Settings.zen or not wears(t):
+		return 1.0
+	return lerpf(1.0, 0.82, smoothstep(0.55, 1.0, tool_wear(t.id)))
+
+
+func add_wear(id: String, amount: float) -> void:
+	var t := get_tool(id)
+	if not wears(t) or Settings.zen or amount <= 0.0:
+		return
+	var before := tool_wear(id)
+	var after := clampf(before + amount * Talents.mult("tool_wear"), 0.0, 1.0)
+	wear[id] = after
+	if after >= WEAR_WARN and before < WEAR_WARN and not _wear_warned.has(id):
+		_wear_warned[id] = true
+		Events.cleaning_hint.emit("Nástroj %s už je opotřebovaný a čistí o trochu hůř (%s). Výměna je levná – u pracovního stolu v garáži nebo v obchodě v sekci Servis." % [t.display_name, wear_part(t)])
+
+
+## Co se na nástroji vyměňuje.
+func wear_part(t: ToolData) -> String:
+	if t == null:
+		return "díl"
+	if t.id == "washer_electric" or t.visual == "squeegee" or t.id == "tele_squeegee":
+		return "guma stěrky"
+	if t.visual == "brush" or t.id.begins_with("brush"):
+		return "kartáčová hlava"
+	if t.id.ends_with("mop"):
+		return "návlek mopu"
+	if t.visual == "sponge":
+		return "houbička"
+	return "hadr"
+
+
+## Cena výměny: zlomek ceny nástroje, aspoň 20 Kč.
+func service_cost(id: String) -> int:
+	var t := get_tool(id)
+	var base := t.price if t else 0
+	return maxi(20, int(round(base * 0.07 / 10.0)) * 10)
+
+
+## Nástroje, které by potřebovaly výměnu (víc než 30 % opotřebení).
+func worn_tools() -> Array[ToolData]:
+	var out: Array[ToolData] = []
+	for t in owned_tools("rag"):
+		if wears(t) and tool_wear(t.id) > 0.3:
+			out.append(t)
+	return out
+
+
+func service_tool(id: String) -> bool:
+	var t := get_tool(id)
+	if not wears(t) or tool_wear(id) <= 0.0:
+		return false
+	var cost := service_cost(id)
+	if money < cost:
+		Events.toast("Na výměnu nemáš dost peněz (%s)." % UITheme.money(cost), "warn")
+		return false
+	add_money(-cost)
+	wear[id] = 0.0
+	_wear_warned.erase(id)
+	Audio.play("click", -2.0, 1.2)
+	Events.toast("%s: vyměněno (%s) – čistí zase jako nový." % [t.display_name, wear_part(t)], "success")
+	Events.inventory_changed.emit()
+	return true
+
+
+# ------------------------------------------------------------------ vlastní přípravky
+
+## Postaví (nebo přestaví) nástroj z receptu a přidá ho do inventáře.
+func register_mix(r: Dictionary, announce: bool = true) -> ToolData:
+	var t := Mixing.build_tool(r)
+	if t == null:
+		return null
+	_tools[t.id] = t
+	if not tool_order.has(t.id):
+		tool_order.append(t.id)
+	var found := false
+	for i in mixes.size():
+		if str(mixes[i].get("id", "")) == t.id:
+			mixes[i] = r.duplicate(true)
+			found = true
+	if not found:
+		mixes.append(r.duplicate(true))
+	if not inventory.has(t.id):
+		inventory.append(t.id)
+	if announce:
+		Events.inventory_changed.emit()
+		Events.equipment_changed.emit(t.id)
+	return t
+
+
+func _clear_mixes() -> void:
+	for r in mixes:
+		var id := str(r.get("id", ""))
+		_tools.erase(id)
+		tool_order.erase(id)
+	mixes = []

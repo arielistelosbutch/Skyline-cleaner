@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TalentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/talents/talent_data.gd" id="1_t"]
+
+[resource]
+script = ExtResource("1_t")
+id = "setrna_pece"
+display_name = "Šetrná péče"
+description = "Nástroje šetříš: guma stěrky, hadry i štětiny se opotřebovávají o polovinu pomaleji."
+branch = "zrucnost"
+tier = 2
+column = 1
+cost = 1
+max_rank = 1
+requires = PackedStringArray("dokonaly_lesk")
+effect = "tool_wear"
+values = PackedFloat32Array(0.5)
+stage = 6

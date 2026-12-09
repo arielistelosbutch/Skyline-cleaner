@@ -39,6 +39,13 @@ var mirror_tint := Color(0.45, 0.6, 0.7)
 var fragile := false
 ## Výška podlahy, ze které se na okno dosahuje (střešní okna a panely stojí na střeše).
 var stand_y := 0.0
+## Ptačí hnízdo na parapetu (souřadnice na skle, INF = bez hnízda) a jestli se
+## mláďata při tomhle mytí lekla (rychlý tah u hnízda).
+var nest_pos := Vector2.INF
+var nest_scared := false
+## Pěna vlastního přípravku (Pěnidlo) – násobí pěnu v shaderu.
+var foam_boost := 1.0
+signal nest_scared_now()
 
 
 func _ready() -> void:
@@ -246,8 +253,22 @@ func spray(c: Vector2, t: ToolData, radius_mult: float = 1.0, evap_mult: float =
 	if completed or t == null:
 		return
 	activate()
+	var fb := float(t.get_meta("foam", 1.0))
+	if fb != foam_boost:
+		foam_boost = fb
+		material.set_shader_parameter("foam_boost", fb)
 	mask.spray(c, t.spray_radius * radius_mult, t.grease_power, t.dissolve, t.evaporation * evap_mult)
 	touched = true
+
+
+func has_nest() -> bool:
+	return nest_pos != Vector2.INF
+
+
+func scare_nest() -> void:
+	if not nest_scared:
+		nest_scared = true
+	nest_scared_now.emit()
 
 
 func dirt_at(c: Vector2) -> float:
@@ -405,6 +426,7 @@ func redirty(profile: String = "") -> void:
 
 
 func reset_state() -> void:
+	nest_scared = false
 	if _fade_tw and _fade_tw.is_valid():
 		_fade_tw.kill()
 	_fade_tw = null

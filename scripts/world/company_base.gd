@@ -36,6 +36,7 @@ var van_spot := "zakladna"
 
 var garage: Node3D
 var _workshop: Node3D
+var _mixkit: Node3D
 var _hall: Node3D
 var _garden: Node3D
 var _office: Node3D
@@ -74,6 +75,12 @@ func refresh() -> void:
 	elif not ws and _workshop:
 		_workshop.queue_free()
 		_workshop = null
+	var mk := GameState.has_item("mix_kit")
+	if mk and _mixkit == null:
+		_build_mixkit()
+	elif not mk and _mixkit:
+		_mixkit.queue_free()
+		_mixkit = null
 	var hall := GameState.has_item("base_hall")
 	if hall and _hall == null:
 		_build_hall()
@@ -158,6 +165,50 @@ func _build_workshop() -> void:
 	sign.position = Vector3(-1.0, 2.3, -3.24)
 	_workshop.add_child(sign)
 	Props.board_behind(sign, Color(0.3, 0.12, 0.1))
+
+
+## Míchací sada na pracovním stole: stojánek s lahvičkami složek, odměrka, nálevka a váha.
+func _build_mixkit() -> void:
+	_mixkit = Node3D.new()
+	_mixkit.name = "MixKit"
+	garage.add_child(_mixkit)
+	var b := MeshBuilder.new(83)
+	var top := 0.99
+	var wood := Color(0.55, 0.38, 0.24)
+	# stojánek
+	b.add_box(Vector3(0.5, 0.02, 0.16), Vector3(-1.85, top + 0.01, -3.05), wood)
+	b.add_box(Vector3(0.5, 0.12, 0.02), Vector3(-1.85, top + 0.07, -3.13), wood.darkened(0.15))
+	var cols := [Color(0.3, 0.6, 0.95), Color(0.94, 0.96, 1.0), Color(0.96, 0.86, 0.55), Color(1.0, 0.72, 0.18), Color(0.72, 0.45, 1.0)]
+	for k in 5:
+		var x := -2.05 + k * 0.1
+		b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.06, 0.12, 0.06)), Vector3(x, top + 0.08, -3.05)), cols[k], 0.0)
+		b.add("cyl10", Transform3D(Basis.from_scale(Vector3(0.03, 0.03, 0.03)), Vector3(x, top + 0.155, -3.05)), Color(0.2, 0.2, 0.22), 0.0)
+		b.add_box(Vector3(0.045, 0.035, 0.003), Vector3(x, top + 0.08, -3.019), Color(0.98, 0.97, 0.92), Basis.IDENTITY, 0.0)
+	# odměrka s tekutinou
+	b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.09, 0.14, 0.09)), Vector3(-1.5, top + 0.07, -2.85)), Color(0.85, 0.92, 0.95), 0.0)
+	b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.082, 0.07, 0.082)), Vector3(-1.5, top + 0.035, -2.85)), Color(0.45, 0.75, 0.9), 0.0)
+	for k in 4:
+		b.add_box(Vector3(0.02, 0.003, 0.003), Vector3(-1.5, top + 0.03 + k * 0.025, -2.804), Color(0.2, 0.3, 0.4), Basis.IDENTITY, 0.0)
+	# nálevka a kuchyňská váha
+	b.add("cone7", Transform3D(Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3(0.09, 0.08, 0.09)), Vector3(-1.62, top + 0.06, -2.72)), Color(0.95, 0.5, 0.2))
+	b.add_box(Vector3(0.18, 0.03, 0.16), Vector3(-2.05, top + 0.015, -2.75), Color(0.92, 0.92, 0.9))
+	b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.15, 0.008, 0.15)), Vector3(-2.05, top + 0.034, -2.75)), Color(0.75, 0.78, 0.8), 0.0)
+	b.add_box(Vector3(0.07, 0.02, 0.004), Vector3(-2.05, top + 0.018, -2.668), Color(0.3, 0.7, 0.4), Basis.IDENTITY, 0.0)
+	# prázdné lahve s rozprašovačem na vlastní směsi
+	for k in 3:
+		var x := -1.32 + k * 0.08
+		b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.06, 0.13, 0.045)), Vector3(x, top + 0.065, -3.08)), Color(0.9, 0.93, 0.95), 0.0)
+		b.add_box(Vector3(0.03, 0.03, 0.06), Vector3(x, top + 0.145, -3.095), Color(0.25, 0.25, 0.28), Basis.IDENTITY, 0.0)
+	b.to_instance(_mixkit, "MixKitMesh")
+	var sign := Label3D.new()
+	sign.text = "LABORATOŘ"
+	sign.font_size = 28
+	sign.pixel_size = 0.004
+	sign.outline_size = 6
+	sign.modulate = Color(0.95, 0.9, 1.0)
+	sign.outline_modulate = Color(0.25, 0.15, 0.35)
+	sign.position = Vector3(-1.85, top + 0.24, -3.12)
+	_mixkit.add_child(sign)
 
 
 # ------------------------------------------------------------------ hala

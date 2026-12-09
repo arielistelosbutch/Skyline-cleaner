@@ -261,6 +261,7 @@ func _run() -> void:
 	await _etapa10(player)
 	await _pekne_myti(player)
 	await _etapa11(player)
+	await _mechaniky(player)
 
 	# --- výkon: jeden tah přes celé okno
 	var t0 := Time.get_ticks_usec()
@@ -1587,6 +1588,9 @@ func _shots(player: Player) -> void:
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "ruka":
 		await _shots_ruka(player)
+		return
+	if OS.get_environment("CLEARVIEW_SET") == "mech":
+		await _shots_mech(player)
 		return
 	if OS.get_environment("CLEARVIEW_SET") == "e10":
 		await _shots_e10(player)
@@ -5897,3 +5901,414 @@ func _shots_lz(player: Player) -> void:
 			cam.global_transform = Transform3D(Basis.looking_at(v[2] - v[1], Vector3.UP), v[1])
 			await _frames(30)
 			await _shot("lz_%s_%s" % [v[0], st])
+
+
+# ------------------------------------------------------------------ mechaniky před Etapou 12
+
+func _mechaniky(player: Player) -> void:
+	print("--- Mechaniky: péče o nástroje, míchání, zen, hnízda, dárky, před/po ---")
+	var ui: UIRoot = main.ui
+	var world: Countryside = main.world
+	for id in ["setrna_pece", "domaci_chemik", "ultra_receptura"]:
+		_check(Talents.get_talent(id) != null and Talents.get_talent(id).stage <= 6, "nový talent %s je ve stromu" % id)
+	# --- péče o nástroje
+	Settings.zen = false
+	GameState.add_item("squeegee_25")
+	var sq := GameState.get_tool("squeegee_25")
+	GameState.wear.erase("squeegee_25")
+	_check(GameState.condition("squeegee_25") == 100 and is_equal_approx(GameState.wear_mult(sq), 1.0), "nová stěrka má stav 100 % a čistí naplno")
+	_check(not GameState.wears(GameState.get_tool("finger")) and not GameState.wears(GameState.get_tool("detergent_basic")), "prst a přípravky se neopotřebují")
+	for k in 20:
+		GameState.add_wear("squeegee_25", GameState.WEAR_PER_WINDOW)
+	_check(GameState.condition("squeegee_25") > 50, "po 20 oknech je stěrka pořád v dobrém stavu (%d %%)" % GameState.condition("squeegee_25"))
+	var cc := player.cleaning
+	cc._used = {"squeegee_25": true, "finger": true}
+	cc._used_win = "test_okno"
+	var before := GameState.tool_wear("squeegee_25")
+	Events.window_completed.emit("jine_okno")
+	_check(is_equal_approx(GameState.tool_wear("squeegee_25"), before), "cizí okno nástroj neopotřebí")
+	cc._used = {"squeegee_25": true}
+	cc._used_win = "novak_w1_obyvak"
+	cc._on_window_done("novak_w1_obyvak")
+	_check(GameState.tool_wear("squeegee_25") > before, "po umytí okna se použitá stěrka trochu opotřebí")
+	GameState.wear["squeegee_25"] = 1.0
+	var wm := GameState.wear_mult(sq)
+	_check(wm > 0.8 and wm < 0.85, "úplně opotřebovaná stěrka čistí jen o ~18 %% hůř, nikdy nepřestane (%.2f)" % wm)
+	_check(GameState.clean_mult(sq) < Talents.mult("clean_mult") * 0.9, "opotřebení se projeví v síle čištění")
+	Settings.zen = true
+	_check(is_equal_approx(GameState.wear_mult(sq), 1.0), "v zenovém režimu se opotřebení neprojeví")
+	Settings.zen = false
+	GameState.money = 5000
+	var cost := GameState.service_cost("squeegee_25")
+	_check(cost >= 20 and cost < sq.price, "výměna gumy stojí málo (%d Kč z %d Kč)" % [cost, sq.price])
+	_check(GameState.service_tool("squeegee_25") and GameState.condition("squeegee_25") == 100 and GameState.money == 5000 - cost, "výměna v dílně vrátí stěrku do stavu 100 %")
+	_check(GameState.wear_part(sq) == "guma stěrky" and GameState.wear_part(GameState.get_tool("rag_old")) == "hadr", "u stěrky se mění guma, u hadru hadr")
+	_check(Shop.CATEGORIES.has("Servis"), "obchod má sekci Servis (výměna i daleko od základny)")
+	var box := VBoxContainer.new()
+	ShopPanel.build_catalog(box, "Servis", true, Callable())
+	_check(box.get_child_count() >= 2, "Servis v obchodě ukazuje nástroje k výměně (%d prvků)" % box.get_child_count())
+	box.free()
+	# --- míchání přípravků
+	ui.open_workshop("michani")
+	await _frames(2)
+	_check(ui.workshop.visible, "u pracovního stolu se otevře dílna")
+	_check(not Mixing.available(), "bez Míchací sady se míchat nedá")
+	GameState.level = maxi(GameState.level, 6)
+	GameState.reputation = maxi(GameState.reputation, GameState.REP_STEPS[2])
+	_check(Shop.buy_problem("mix_kit") == "", "Míchací sada se dá koupit (%s)" % Shop.buy_problem("mix_kit"))
+	Shop.buy("mix_kit")
+	await _frames(2)
+	_check(Mixing.available(), "s Míchací sadou jde míchat")
+	var base_node := world.base
+	_check(base_node._mixkit != null, "Míchací sada stojí na pracovním stole v garáži")
+	_check(Mixing.capacity() == Mixing.BASE_DOSES, "do lahve se vejdou %d dávky" % Mixing.capacity())
+	_check(not Mixing.unlocked("nano"), "nanokrystaly jsou bez talentu zamčené")
+	ui.workshop.open("michani")
+	await _frames(2)
+	ui.workshop._load_slot(0)
+	ui.workshop._doses = {}
+	ui.workshop.refresh()
+	for k in 3:
+		ui.workshop._change("pena", 1)
+	ui.workshop._change("glycerin", 1)
+	ui.workshop._change("konc", 1)
+	_check(Mixing.total(ui.workshop._doses) == 4, "do plné lahve se další dávka nevejde (%d)" % Mixing.total(ui.workshop._doses))
+	ui.workshop._scent = "levandule"
+	ui.workshop._name = "Levandulová pěna"
+	var money0 := GameState.money
+	var mcost := Mixing.price(ui.workshop._doses)
+	ui.workshop._brew()
+	await _frames(2)
+	var mix := GameState.get_tool("mix_1")
+	_check(mix != null and GameState.has_item("mix_1"), "namíchaný přípravek je v inventáři")
+	_check(GameState.money == money0 - mcost, "míchání stálo %d Kč" % mcost)
+	_check(GameState.active_spray == "mix_1", "namíchaný přípravek je hned v rozprašovači")
+	_check(mix != null and mix.display_name == "Levandulová pěna", "přípravek má vlastní jméno (%s)" % (mix.display_name if mix else "-"))
+	_check(mix != null and float(mix.get_meta("foam", 1.0)) > 2.0 and mix.evaporation < 1.0, "pěnidlo a glycerin: víc pěny, déle mokré")
+	_check(GameState.reward_multiplier() > 1.0 * Talents.mult("reward") * (1.0 + 0.05 * (GameState.stars() - 1)) * (1.05 if GameState.has_item("base_hall") else 1.0) * 1.01, "vůně přidá k odměnám")
+	var w := WindowRegistry.find_window("novak_w2_kuchyn")
+	w.reset_state()
+	w.activate()
+	w.spray(Vector2(0.5, 0.5), mix)
+	_check(w.foam_boost > 2.0, "nástřik pěnového přípravku víc pění (foam_boost %.1f)" % w.foam_boost)
+	w.spray(Vector2(0.5, 0.5), GameState.get_tool("detergent_basic"))
+	_check(is_equal_approx(w.foam_boost, 1.0), "obyčejný saponát pění normálně")
+	# talenty: Domácí chemik a Ultra receptura
+	GameState.talent_points += 10
+	for id in ["pevna_ruka", "dokonaly_lesk", "setrna_pece", "domaci_chemik", "domaci_chemik", "profesionalni_tah", "mistr_cistoty", "mestsky_profik", "ultra_receptura"]:
+		if Talents.rank(id) < Talents.get_talent(id).max_rank:
+			GameState.talent_points += Talents.get_talent(id).cost
+			Talents.unlock(id)
+	_check(Talents.rank("ultra_receptura") == 1, "talent Ultra receptura jde odemknout")
+	_check(Mixing.capacity() == Mixing.BASE_DOSES + 4 and Mixing.unlocked("nano"), "s talenty se do lahve vejde %d dávek a odemknou se nanokrystaly" % Mixing.capacity())
+	_check(absf(Talents.mult("tool_wear") - 0.5) < 0.01, "Šetrná péče zpomalí opotřebení na polovinu")
+	ui.workshop._load_slot(1)
+	ui.workshop._doses = {}
+	for id in ["nano", "nano", "nano", "konc", "konc", "konc", "citrus", "pena"]:
+		ui.workshop._change(id, 1)
+	ui.workshop._name = ""
+	GameState.money += 5000
+	ui.workshop._brew()
+	var ultra := GameState.get_tool("mix_2")
+	var special := GameState.get_tool("chem_special")
+	_check(ultra != null and bool(ultra.get_meta("ultra", false)) and ultra.display_name.contains("ULTRA"), "s nanokrystaly vznikne ULTRA přípravek (%s)" % (ultra.display_name if ultra else "-"))
+	_check(ultra != null and ultra.dissolve > special.dissolve, "ULTRA rozpouští líp než nejlepší přípravek z obchodu (%.2f > %.2f)" % [ultra.dissolve if ultra else 0.0, special.dissolve])
+	# uložení a načtení receptů
+	var st := GameState.to_dict()
+	GameState.from_dict(st)
+	_check(GameState.get_tool("mix_1") != null and GameState.get_tool("mix_2") != null and GameState.has_item("mix_2"), "vlastní přípravky přežijí uložení a načtení")
+	_check(GameState.get_tool("mix_1").display_name == "Levandulová pěna" and GameState.active_spray == "mix_2", "po načtení sedí jméno i vybraný přípravek")
+	var bottle := ToolVisuals.spray_bottle(ultra.color, "mix_2")
+	_check(bottle != null and bottle.get_child_count() > 0, "ULTRA přípravek má vlastní lahev")
+	bottle.free()
+	ui.workshop.open("udrzba")
+	await _frames(2)
+	_check(ui.workshop._content.get_child_count() > 2, "dílna ukazuje stav nástrojů")
+	ui.close_all()
+	GameState.set_active("detergent_basic")
+	# --- zenový režim
+	Settings.zen = true
+	var tank0 := GameState.tank
+	_check(GameState.use_tank() and is_equal_approx(GameState.tank, tank0), "v zenovém režimu se rozprašovač nevyprázdní")
+	var hurry := ""
+	for id in ContractManager.order:
+		if ContractManager.get_contract(id).bonus_time_min > 0.0:
+			hurry = id
+			break
+	_check(hurry == "" or ContractManager.bonus_time_left(hurry) == INF, "v zenovém režimu nejsou časové bonusy")
+	await _frames(2)
+	_check(not ui.hud._money.visible and ui.hud._zen_label.visible, "v zenovém režimu rozhraní neukazuje peníze")
+	Settings.zen = false
+	await _frames(2)
+	_check(ui.hud._money.visible, "bez zenu jsou peníze zase vidět")
+	# --- ptačí hnízda
+	var bn := world.get_node_or_null("BirdNests") as BirdNests
+	_check(bn != null and bn.nests.size() >= 4 and bn.nests.size() <= BirdNests.MAX_NESTS, "na pár oknech jsou ptačí hnízda (%d)" % (bn.nests.size() if bn else 0))
+	var houses := {}
+	if bn:
+		for nw in bn.nests:
+			_check(nw.has_nest() and nw.get_node_or_null("Nest") != null and not nw.window_id.begins_with("zakladna"), "hnízdo na okně %s" % nw.window_id)
+			houses[nw.get_parent().get_instance_id()] = true
+	_check(houses.size() >= 3, "hnízda jsou na různých domech, ne na každém (%d domů)" % houses.size())
+	if bn and not bn.nests.is_empty():
+		var nw: CleanableWindow = bn.nests[0]
+		nw.reset_state()
+		cc.window = nw
+		cc.tool = GameState.get_tool("rag_old")
+		cc.rag = nw.nest_pos + Vector2(0.05, 0.05)
+		cc.speed = 0.15
+		_check(is_equal_approx(cc._nest_care(), 1.0) and not nw.nest_scared, "pomalý jemný tah u hnízda čistí normálně")
+		cc.speed = 1.2
+		_check(cc._nest_care() < 0.3 and nw.nest_scared, "rychlý tah u hnízda skoro nečistí a mláďata se leknou")
+		cc.rag = Vector2(nw.glass_size.x * 0.5, nw.glass_size.y - 0.1)
+		_check(is_equal_approx(cc._nest_care(), 1.0), "daleko od hnízda se myje normálně")
+		cc.window = null
+		nw.reset_state()
+		var xp0 := GameState.xp + GameState.level * 100000
+		var careful0 := int(GameState.stats.get("nests_careful", 0))
+		Events.window_completed.emit(nw.window_id)
+		_check(int(GameState.stats.get("nests_careful", 0)) == careful0 + 1 and GameState.xp + GameState.level * 100000 > xp0, "okno s hnízdem umyté bez leknutí = bonus za pečlivost")
+		nw.scare_nest()
+		Events.window_completed.emit(nw.window_id)
+		_check(int(GameState.stats.get("nests_careful", 0)) == careful0 + 1, "vyděšená mláďata = bez bonusu")
+		nw.reset_state()
+	_check(Company.BADGES.size() == 32, "počet odznaků zůstává 32 (vitrína má 32 míst)")
+	# --- dárky od sousedů
+	var gifts := world.get_node_or_null("NeighbourGifts") as NeighbourGifts
+	_check(gifts != null, "na základně jsou dárky od sousedů")
+	if gifts:
+		gifts.waiting = {}
+		gifts.meter = 0
+		gifts.next_at = 2
+		var notes0 := Company.notes.size()
+		Events.contract_completed.emit("novak_bungalow", 0, 0)
+		_check(gifts.waiting.is_empty(), "dárek nepřijde po každé zakázce")
+		Events.contract_completed.emit("novak_bungalow", 0, 0)
+		_check(not gifts.waiting.is_empty() and gifts._gift_node != null, "po pár zakázkách čeká před garáží dárek (%s)" % str(gifts.waiting.get("kind", "")))
+		Events.contract_completed.emit("novak_bungalow", 0, 0)
+		_check(gifts.meter == 0, "další dárek nepřijde, dokud si ten první hráč nevezme")
+		var q := PhysicsRayQueryParameters3D.create(NeighbourGifts.SPOT + Vector3(0, 2, 0), NeighbourGifts.SPOT + Vector3(0, -1, 0), 1)
+		var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+		_check(not hit.is_empty() and hit.collider is SimpleInteractable, "dárek jde vzít [E]")
+		gifts._take(player)
+		_check(Company.notes.size() == notes0 + 1 and gifts.waiting.is_empty() and gifts._gift_node == null, "vzatý dárek = vzkaz v tabletu")
+		gifts.spawn("obrazek", "Paní Svobodová")
+		_check(str(gifts.waiting.get("kind", "")) == "obrazek", "děti umí poslat obrázek")
+		gifts._take(player)
+		var img := NeighbourGifts.drawing_image(42)
+		_check(img != null and img.get_width() == 320, "dětská kresba se nakreslí")
+		var st2 := gifts.save_state()
+		gifts.load_state(st2)
+		_check(gifts.counter == int(st2["counter"]), "stav dárků se ukládá")
+		ui.open_tablet_section("album")
+		ui.tablet._album_tab = "vzkazy"
+		ui.tablet._show("album")
+		await _frames(2)
+		_check(ui.tablet._content.get_child_count() >= 3, "tablet ukazuje vzkazy od sousedů")
+		ui.tablet._album_tab = "odznaky"
+		ui.close_all()
+	# --- fotka před a po, karta Zakázka splněna
+	var fr := Company.frame_contract(ContractManager.get_contract("novak_bungalow"))
+	_check(fr.size() == 2 and (fr[0] as Vector3).distance_to(fr[1]) < 40.0, "fotoaparát se postaví před okna zakázky")
+	var ba := BeforeAfter.new()
+	ba.set_photos(null, null)
+	ba.split = 0.4
+	_check(is_equal_approx(ba.split, 0.4), "fotka před a po má posuvnou čáru")
+	ba.free()
+	ui.notifications.show_contract_card("novak_bungalow", 1240, 85)
+	await _frames(3)
+	_check(ui.notifications._card != null and ui.notifications._card.visible, "po zakázce se ukáže karta Zakázka splněna")
+	await get_tree().create_timer(2.8).timeout
+	_check(ui.hud._money_hold <= 0.0, "mince doletí a počítadlo peněz se pak načte")
+	var c := ContractManager.get_contract("novak_bungalow")
+	_check(ContractManager.state.get("novak_bungalow") != null, "zakázka Novákových existuje (%s)" % c.title)
+
+
+## Snímky mechanik před Etapou 12 (CLEARVIEW_SET=mech, MECH_ONLY=dilna|hnizdo|darek|karta|zen|pena).
+func _shots_mech(player: Player) -> void:
+	var only := OS.get_environment("MECH_ONLY")
+	var ui: UIRoot = main.ui
+	var world: Countryside = main.world
+	GameState.level = 16
+	GameState.reputation = GameState.REP_STEPS[4] + 10
+	GameState.money = 48250
+	GameState.day = 2
+	GameState.clock = 10.5
+	for it in ["squeegee_25", "squeegee_35", "rag_micro", "sponge", "brush_electric", "tele_squeegee", "mix_kit", "base_workshop", "ladder_small"]:
+		GameState.add_item(it)
+	GameState.talent_points = 12
+	for id in ["pevna_ruka", "dokonaly_lesk", "setrna_pece", "domaci_chemik", "domaci_chemik", "profesionalni_tah", "mistr_cistoty", "mestsky_profik", "ultra_receptura"]:
+		Talents.unlock(id)
+	GameState.register_mix({"id": "mix_1", "name": "Levandulová pěna", "doses": {"pena": 3, "glycerin": 2, "konc": 1}, "scent": "levandule", "pot": 1.3})
+	GameState.register_mix({"id": "mix_2", "name": "Ultra lesk", "doses": {"nano": 3, "konc": 3, "citrus": 1, "pena": 1}, "scent": "mata", "pot": 1.3})
+	GameState.wear = {"squeegee_25": 0.82, "rag_micro": 0.45, "sponge": 0.12, "squeegee_35": 0.3, "rag_old": 0.66}
+	await _frames(10)
+	if only == "" or only == "dilna":
+		_look(player, Vector3(-34.6, 0.14, -12.6), Vector3(-35.8, 1.0, -17.05))
+		await _frames(30)
+		await _shot("m_dilna_stul")
+		ui.open_workshop("udrzba")
+		await _frames(8)
+		await _shot("m_dilna_udrzba")
+		ui.workshop._load_slot(2)
+		ui.workshop.refresh()
+		for id in ["pena", "pena", "citrus", "citrus", "glycerin", "konc"]:
+			ui.workshop._change(id, 1)
+		ui.workshop._scent = "citron"
+		ui.workshop.refresh()
+		ui.workshop._name_edit.text = "Citronová bomba"
+		ui.workshop._name = "Citronová bomba"
+		await _frames(8)
+		await _shot("m_dilna_michani")
+		var sc := ui.workshop._content.get_parent() as ScrollContainer
+		sc.scroll_vertical = 2000
+		await _frames(5)
+		await _shot("m_dilna_michani_dole")
+		ui.close_all()
+		ui.open_tablet_section("talenty")
+		await _frames(10)
+		await _shot("m_talenty")
+		ui.open_shop()
+		ui.shop._category = "Servis"
+		ui.shop.refresh()
+		await _frames(8)
+		await _shot("m_obchod_servis")
+		ui.close_all()
+	if only == "" or only == "hnizdo":
+		var bn := world.get_node("BirdNests") as BirdNests
+		var nw: CleanableWindow = null
+		for w in bn.nests:
+			if w.window_id.begins_with("ves_h1"):
+				nw = w
+		if nw == null:
+			nw = bn.nests[0]
+		world.travel("venkov", player)
+		var np := nw.plane_to_world(nw.nest_pos, 0.1)
+		_look(player, np + nw.normal() * 2.2 - Vector3(0, np.y, 0) + Vector3(0, 0.02, 0), np)
+		await _frames(40)
+		await _shot("m_hnizdo")
+		# pracovní režim u hnízda
+		for id in ContractManager.order:
+			var cdat := ContractManager.get_contract(id)
+			if cdat.window_ids.has(nw.window_id) and not ContractManager.is_offer(id):
+				ContractManager.state[id] = "available"
+				ContractManager.accept(id)
+				break
+		if not ContractManager.can_clean(nw.window_id):
+			var oc := ContractData.new()
+			oc.id = "test_hnizdo"
+			oc.title = "Hnízdo"
+			oc.window_ids = PackedStringArray([nw.window_id])
+			ContractManager.contracts[oc.id] = oc
+			ContractManager.state[oc.id] = "active"
+			ContractManager.active_id = oc.id
+		_stand_before(player, nw, nw.nest_pos.x, 0.85)
+		await _frames(20)
+		player.begin_cleaning(nw, nw.plane_to_world(nw.nest_pos + Vector2(0.15, 0.18)))
+		await _frames(40)
+		await _shot("m_hnizdo_myti")
+		player.end_cleaning()
+		ContractManager.pause_active()
+	if only == "" or only == "darek":
+		var gifts := world.get_node("NeighbourGifts") as NeighbourGifts
+		world.travel("venkov", player)
+		for k in 5:
+			gifts.spawn("obrazek", "Paní Svobodová")
+			gifts._take(player)
+		gifts.spawn("kolac", "Paní Marešová")
+		_look(player, Vector3(-37.6, 0.02, -7.6), NeighbourGifts.SPOT + Vector3(0, 0.15, 0))
+		await _frames(40)
+		await _shot("m_darek_kolac")
+		gifts._take(player)
+		gifts.spawn("jablka", "Pan Hájek")
+		await _frames(20)
+		await _shot("m_darek_jablka")
+		gifts._take(player)
+		_look(player, Vector3(-34.2, 0.14, -13.4), Vector3(-37.0, 1.85, -13.75))
+		await _frames(30)
+		await _shot("m_darek_obrazky")
+		ui.open_tablet_section("album")
+		ui.tablet._album_tab = "vzkazy"
+		ui.tablet._show("album")
+		await _frames(10)
+		await _shot("m_tablet_vzkazy")
+		ui.tablet._album_tab = "odznaky"
+		ui.close_all()
+	if only == "" or only == "karta" or only == "zen":
+		var id := "novak_bungalow"
+		var c := ContractManager.get_contract(id)
+		world.travel("venkov", player)
+		var w0 := WindowRegistry.find_window(c.window_ids[0])
+		_look(player, w0.global_position + w0.normal() * 6.0 - Vector3(0, w0.global_position.y, 0) + Vector3(2.0, 0, 0), w0.global_position)
+		await _frames(30)
+		for pass_i in (2 if only == "" else 1):
+			var zen := only == "zen" or pass_i == 1
+			Settings.zen = zen
+			ContractManager.times_done[id] = 0
+			ContractManager.state[id] = "available"
+			ContractManager.accept(id)
+			await _frames(30)
+			await get_tree().create_timer(0.5).timeout
+			if not zen:
+				await _shot("m_pred_zakazkou")
+			for wid in c.window_ids:
+				var w := WindowRegistry.find_window(wid)
+				w.activate()
+				w.mask.clear_all()
+				w.mask.flush()
+				w.completed = true
+			ContractManager._complete(id)
+			if zen:
+				await get_tree().create_timer(1.4).timeout
+				await _shot("m_zen_karta")
+				player.camera.current = true
+				await _frames(5)
+				await get_tree().create_timer(6.0).timeout
+				await _shot("m_zen_hud")
+				Settings.zen = false
+				continue
+			await get_tree().create_timer(0.9).timeout
+			await _shot("m_karta_razitko")
+			await get_tree().create_timer(1.5).timeout
+			await _shot("m_karta_mince")
+			await get_tree().create_timer(0.9).timeout
+			await _shot("m_karta_stira")
+			await get_tree().create_timer(1.6).timeout
+			await _shot("m_karta_hotovo")
+			await get_tree().create_timer(6.0).timeout
+		Settings.zen = false
+		ui.open_tablet_section("album")
+		ui.tablet._album_tab = "album"
+		ui.tablet._show("album")
+		await _frames(10)
+		await _shot("m_album_pred_po")
+		ui.close_all()
+	if only == "" or only == "pena":
+		var w := WindowRegistry.find_window("novak_w2_kuchyn")
+		world.travel("venkov", player)
+		ContractManager.times_done["novak_bungalow"] = 0
+		ContractManager.state["novak_bungalow"] = "available"
+		ContractManager.accept("novak_bungalow")
+		w.redirty()
+		_stand_before(player, w, 0.7, 0.75)
+		await _frames(20)
+		GameState.set_active("mix_1")
+		player.begin_cleaning(w, w.plane_to_world(Vector2(0.7, 0.55)))
+		await _frames(20)
+		for k in 6:
+			player.cleaning.rag = Vector2(0.35 + (k % 3) * 0.3, 0.45 + (k / 3) * 0.3)
+			player.cleaning.spray()
+			await _frames(4)
+		await _frames(10)
+		await _shot("m_pena")
+		player.end_cleaning()
+		GameState.set_active("mix_2")
+		await _frames(5)
+		_stand_before(player, w, 0.7, 1.4)
+		await _frames(10)
+		player.begin_cleaning(w, w.plane_to_world(Vector2(0.7, 0.6)))
+		await _frames(20)
+		player.cleaning.spray()
+		await _frames(6)
+		await _shot("m_ultra_lahev")
+		player.end_cleaning()

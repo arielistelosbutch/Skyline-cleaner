@@ -51,6 +51,13 @@ func _ready() -> void:
 	cbp.button_pressed = Settings.perfectionist
 	cbp.toggled.connect(func(on: bool) -> void: Settings.perfectionist = on)
 	add_child(cbp)
+	var cbz := CheckBox.new()
+	cbz.text = "Zenový režim – jen mytí: bez časových bonusů, peněz a XP na obrazovce, nástroje se neopotřebí"
+	cbz.button_pressed = Settings.zen
+	cbz.toggled.connect(func(on: bool) -> void:
+		Settings.zen = on
+		Events.zen_changed.emit())
+	add_child(cbz)
 	var cbu := CheckBox.new()
 	cbu.text = "Při spuštění hledat novou verzi hry"
 	cbu.button_pressed = Settings.check_updates

@@ -3,7 +3,7 @@ extends Node
 ## Nástroje a přípravky se berou z ToolData (.tres), ostatní předměty
 ## z GameState.ITEMS. Položky budoucích etap jsou v katalogu označené.
 
-const CATEGORIES := ["Nástroje", "Chemie", "Přístupové vybavení", "Technologie", "Firma"]
+const CATEGORIES := ["Nástroje", "Chemie", "Přístupové vybavení", "Technologie", "Firma", "Servis"]
 
 ## Připravované položky (zatím je nelze koupit – jen je ukazujeme v katalogu).
 const COMING := []

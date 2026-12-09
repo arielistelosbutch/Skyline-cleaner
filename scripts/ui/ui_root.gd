@@ -10,6 +10,7 @@ var hud: HUD
 var notifications: Notifications
 var tablet: Tablet
 var shop: ShopPanel
+var workshop: WorkshopPanel
 var pause_menu: Control
 var main_menu: Control
 var _pause_box: VBoxContainer
@@ -45,6 +46,9 @@ func _ready() -> void:
 	_screen.add_child(tablet)
 	shop = ShopPanel.new()
 	_screen.add_child(shop)
+	workshop = WorkshopPanel.new()
+	_screen.add_child(workshop)
+	notifications.hud = hud
 	_build_pause()
 	_build_main_menu()
 	update_dialog = UpdateDialog.new()
@@ -229,13 +233,14 @@ func enter_game() -> void:
 
 
 func any_open() -> bool:
-	return tablet.visible or pause_menu.visible or shop.visible or (update_dialog != null and update_dialog.visible)
+	return tablet.visible or pause_menu.visible or shop.visible or workshop.visible or (update_dialog != null and update_dialog.visible)
 
 
 func close_all() -> void:
 	tablet.visible = false
 	pause_menu.visible = false
 	shop.visible = false
+	workshop.visible = false
 	_settings.visible = false
 	_pause_box.visible = true
 	if update_dialog and not Updater.installing:
@@ -287,6 +292,17 @@ func open_shop(store: String = "") -> void:
 	Audio.play("click", -4.0, 0.8)
 
 
+## Pracovní stůl v garáži: údržba nástrojů a míchání přípravků.
+func open_workshop(tab: String = "") -> void:
+	if _in_menu:
+		return
+	if player and player.mode == Player.Mode.CLEANING:
+		player.end_cleaning()
+	_open(workshop)
+	workshop.open(tab)
+	Audio.play("click", -4.0, 0.85)
+
+
 func _quick_load() -> void:
 	if SaveManager.has_save():
 		SaveManager.reload_and_load()
@@ -297,7 +313,10 @@ func _quick_load() -> void:
 func _input(event: InputEvent) -> void:
 	if _in_menu:
 		return
-	if shop.visible and event.is_action_pressed("interact"):
+	# psaní do textového pole (název přípravku): klávesy nejsou zkratky
+	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("pause"):
+		return
+	if (shop.visible or workshop.visible) and event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
 		close_all()
 		return

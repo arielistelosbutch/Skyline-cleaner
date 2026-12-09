@@ -46,6 +46,8 @@ func _rebuild() -> void:
 		l.font_size = 30
 		l.outline_size = 10
 		l.render_priority = 10
+		# fotky do alba (před a po) značky nad okny nevidí
+		l.layers = Company.HIDE_IN_PHOTO
 		var ok := WindowAccess.can_reach(w)
 		var need := WindowAccess.need_short(w)
 		l.text = "▼" if ok or need == "" else "▼\n" + need

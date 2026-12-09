@@ -298,7 +298,28 @@ static func spray_bottle(color: Color, style: String = "") -> Node3D:
 	var white := Color(0.96, 0.96, 0.95)
 	var head_c := white
 	var top := 0.06
+	# vlastní přípravek z dílny: laboratorní lahev s ručně psanou etiketou
+	var ultra := false
+	if style.begins_with("mix_"):
+		var mt := GameState.get_tool(style)
+		ultra = mt != null and bool(mt.get_meta("ultra", false))
+		style = "mix"
 	match style:
+		"mix":
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.068, 0.12, 0.068)), Vector3(0, -0.04, 0)), color, 0.0)
+			b.add("sphere_hi", Transform3D(Basis.from_scale(Vector3(0.068, 0.05, 0.068)), Vector3(0, 0.022, 0)), color, 0.0)
+			b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.07, 0.01, 0.07)), Vector3(0, -0.098, 0)), color.darkened(0.25), 0.0)
+			# etiketa „psaná fixou"
+			b.add_box(Vector3(0.052, 0.05, 0.004), Vector3(0, -0.04, -0.034), Color(0.99, 0.97, 0.9), Basis.IDENTITY, 0.0)
+			for k in 3:
+				b.add_box(Vector3(0.036 - k * 0.008, 0.004, 0.002), Vector3(-0.004 + k * 0.002, -0.026 - k * 0.012, -0.0365), Color(0.2, 0.25, 0.55), Basis(Vector3.BACK, 0.06 * (k - 1)), 0.0)
+			if ultra:
+				b.add("cyl16", Transform3D(Basis.from_scale(Vector3(0.071, 0.012, 0.071)), Vector3(0, -0.005, 0)), Color(0.98, 0.78, 0.25), 0.0)
+				b.add("sphere", Transform3D(Basis.from_scale(Vector3(0.012, 0.012, 0.004)), Vector3(0.016, -0.05, -0.037)), Color(0.98, 0.78, 0.25), 0.0)
+				head_c = Color(0.98, 0.78, 0.25)
+			else:
+				head_c = Color(0.25, 0.25, 0.3)
+			top = 0.065
 		"degreaser":
 			# hranatá lahev s prohlubní na prsty a šikmým ramenem
 			b.add_box(Vector3(0.074, 0.13, 0.046), Vector3(0, -0.03, 0), color, Basis.IDENTITY, 0.0)

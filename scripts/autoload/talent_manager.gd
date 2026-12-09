@@ -19,6 +19,8 @@ const TALENT_PATHS := [
 	"res://data/talents/dalkove_privolani.tres", "res://data/talents/turbo_rezim.tres",
 	"res://data/talents/prisavne_rukavice.tres", "res://data/talents/rychle_vrtule.tres",
 	"res://data/talents/vydrzne_baterie.tres", "res://data/talents/presne_trysky.tres",
+	"res://data/talents/setrna_pece.tres", "res://data/talents/domaci_chemik.tres",
+	"res://data/talents/ultra_receptura.tres",
 ]
 ## Etapa vývoje, která je teď hotová – talenty z pozdějších etap nejdou odemknout.
 const CURRENT_STAGE := 6

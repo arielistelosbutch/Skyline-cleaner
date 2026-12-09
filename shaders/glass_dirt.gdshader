@@ -21,6 +21,7 @@ uniform vec3 grease_color : source_color = vec3(0.78, 0.7, 0.48);
 uniform vec3 pollen_color : source_color = vec3(0.95, 0.8, 0.26);
 uniform vec3 heavy_color : source_color = vec3(0.32, 0.28, 0.22);
 // Zrcadlové (reflexní) sklo mrakodrapů: 0 = běžné průhledné sklo, 1 = zrcadlo.
+uniform float foam_boost = 1.0;
 uniform float mirror = 0.0;
 uniform vec3 mirror_tint : source_color = vec3(0.45, 0.6, 0.7);
 // Počasí a denní doba (Atmosphere / Weather): rozsvícená okna v noci,
@@ -226,7 +227,7 @@ void fragment() {
 	vec2 fb2 = cells(wp * 71.0 + 13.0);
 	float bubble = max((1.0 - smoothstep(0.18, 0.42, fb.x)) * (0.55 + 0.45 * smoothstep(0.08, 0.2, fb.x)),
 			(1.0 - smoothstep(0.15, 0.35, fb2.x)) * 0.7);
-	float foam = smoothstep(0.45, 0.85, wet) * mix(0.7, bubble, aa_keep(wp, 71.0)) * use_mask_f();
+	float foam = clamp(smoothstep(0.45 / foam_boost, 0.85, wet) * mix(0.7, bubble, aa_keep(wp, 71.0)) * foam_boost, 0.0, 1.0) * use_mask_f();
 	// duhový film na mokrém čistém skle (tenká vrstva vody a saponátu)
 	float film = smoothstep(0.04, 0.25, wet) * (1.0 - smoothstep(0.55, 0.85, wet)) * clean;
 	float hue = fbm(wp * 3.0 + TIME * 0.02) * 1.6 + (1.0 - ndv) * 1.2;
