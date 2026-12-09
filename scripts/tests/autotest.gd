@@ -5627,7 +5627,8 @@ func _shots_ruka(player: Player) -> void:
 	ContractManager.accept("novak_bungalow")
 	var w := WindowRegistry.find_window("novak_w1_obyvak")
 	if OS.get_environment("RUKA_GIF") != "":
-		await _ruka_gif(player, w, OS.get_environment("RUKA_GIF"))
+		for gid in OS.get_environment("RUKA_GIF").split("|"):
+			await _ruka_gif(player, w, gid)
 		return
 	for id in tools:
 		if only != "" and not (only.split("|") as Array).has(id):
@@ -5672,12 +5673,12 @@ func _ruka_gif(player: Player, w: CleanableWindow, id: String) -> void:
 	for i in 36:
 		player.rotate_y(sin(i * 0.18) * 0.012)
 		await _frames(2)
-		await _shot("g_%03d" % n)
+		await _shot("g_%s_%03d" % [id, n])
 		n += 1
 	Input.action_release("move_forward")
 	for i in 8:
 		await _frames(2)
-		await _shot("g_%03d" % n)
+		await _shot("g_%s_%03d" % [id, n])
 		n += 1
 	# přiložení ruky na okno a mytí
 	w.reset_state()
@@ -5686,28 +5687,51 @@ func _ruka_gif(player: Player, w: CleanableWindow, id: String) -> void:
 	player.begin_cleaning(w, w.plane_to_world(Vector2(0.45, 0.6)))
 	for i in 12:
 		await _frames(2)
-		await _shot("g_%03d" % n)
+		await _shot("g_%s_%03d" % [id, n])
 		n += 1
-	player.cleaning.spray()
+	if GameState.get_tool(id).kind != "spray" and id.begins_with("rag"):
+		player.cleaning.spray()
 	player.cleaning.debug_press = true
-	for i in 40:
-		player.cleaning.on_mouse_motion(Vector2(9.0 * sin(i * 0.3), 5.0 * cos(i * 0.3)))
+	# krouživé mytí, pak natažení doprava nahoru (loket se napne) a zpět k tělu dolů (zalomí se)
+	var moves: Array[Vector2] = []
+	for i in 30:
+		moves.append(Vector2(9.0 * sin(i * 0.3), 5.0 * cos(i * 0.3)))
+	for i in 22:
+		moves.append(Vector2(9.0, -6.0))
+	for i in 30:
+		moves.append(Vector2(-8.0, 7.0))
+	var rmin := INF
+	var rmax := 0.0
+	for mv in moves:
+		player.cleaning.on_mouse_motion(mv)
 		await _frames(1)
-		player.cleaning.on_mouse_motion(Vector2(9.0 * sin(i * 0.3 + 0.15), 5.0 * cos(i * 0.3 + 0.15)))
+		player.cleaning.on_mouse_motion(mv)
 		await _frames(1)
-		await _shot("g_%03d" % n)
+		rmin = minf(rmin, player.hand.last_reach)
+		rmax = maxf(rmax, player.hand.last_reach)
+		if n % 10 == 0:
+			print("  loket ", player.hand.debug_elbow_cam, " zapesti ", player.hand.debug_wrist_cam, " dosah %.2f" % player.hand.last_reach)
+		await _shot("g_%s_%03d" % [id, n])
 		n += 1
+	print("  dosah ramene: %.2f – %.2f m" % [rmin, rmax])
 	player.cleaning.debug_press = false
 	player.end_cleaning()
 	for i in 14:
 		await _frames(2)
-		await _shot("g_%03d" % n)
+		await _shot("g_%s_%03d" % [id, n])
 		n += 1
 
 
 ## Pěkné mytí: hadr s fyzikou látky, tíha nasáklého hadru, kapky na skle.
 func _pekne_myti(player: Player) -> void:
 	print("--- Pěkné mytí: hadr, tíha, kapky ---")
+	# loket: na plný dosah napnutý, u těla zalomený, kosti drží délku
+	var sh := Vector3.ZERO
+	var e_far := HandRig.arm_ik(sh, Vector3(0, 0, -1.2), HandRig.UPPER_LEN, HandRig.FOREARM_LEN, Vector3.RIGHT)
+	_check(absf(e_far.x) < 0.001, "natažená ruka: loket v přímce")
+	var near_w := Vector3(0, 0, -0.6)
+	var e_near := HandRig.arm_ik(sh, near_w, HandRig.UPPER_LEN, HandRig.FOREARM_LEN, Vector3.RIGHT)
+	_check(e_near.x > 0.15 and is_equal_approx(snappedf(e_near.length(), 0.001), snappedf(HandRig.UPPER_LEN, 0.001)) and absf(e_near.distance_to(near_w) - HandRig.FOREARM_LEN) < 0.002, "ruka u těla: loket se zalomí ven (%.2f m)" % e_near.x)
 	GameState.add_item("rag_old")
 	GameState.set_active("rag_old")
 	player.hold("rag_old")
