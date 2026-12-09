@@ -153,8 +153,17 @@ func _process(delta: float) -> void:
 	var sw := Vector3(sin(_walk_t) * 0.014, -absf(cos(_walk_t)) * 0.012 + 0.006, 0.0) * _walk
 	var n: Node3D = _items.get(_current)
 	if n:
-		n.position = REST + off + sw
-		n.rotation = Vector3(_kick * 0.25 + sin(_walk_t * 2.0) * 0.03 * _walk, sin(_walk_t) * 0.05 * _walk, sin(_walk_t) * 0.07 * _walk)
+		var rot := Vector3(_kick * 0.25 + sin(_walk_t * 2.0) * 0.03 * _walk, sin(_walk_t) * 0.05 * _walk, sin(_walk_t) * 0.07 * _walk)
+		var base := Transform3D(Basis.from_euler(rot), REST + off + sw)
+		# ruční doladění nástroje [F3 → Ruka]: u pěsti s pivotem se natáčí jen pěst
+		# kolem zápěstí, u ostatních celý nástroj kolem úchopu
+		if n.has_meta("tune_pivot"):
+			var pv := n.get_meta("tune_pivot") as Node3D
+			var r := HandTune.rot_deg(_current)
+			pv.rotation = (pv.get_meta("base_rot") as Vector3) + Vector3(deg_to_rad(r.x), deg_to_rad(r.y), deg_to_rad(r.z))
+			n.transform = base * Transform3D(Basis.IDENTITY, HandTune.pos(_current))
+		else:
+			n.transform = base * HandTune.held_xf(_current, Vector3.ZERO)
 	if _left:
 		_left_t = maxf(_left_t - delta, 0.0)
 		_left.visible = _left_t > 0.0
@@ -166,6 +175,11 @@ func _process(delta: float) -> void:
 			_left.rotation = Vector3(kick * 0.25, 0.0, 0.0)
 	if _chair_view.visible:
 		_chair_view.position = _chair_rest.origin + Vector3(-_sway.x, _sway.y + breathe, 0.0)
+
+
+## Id nástroje, který je právě v ruce (pro ladění v [F3]).
+func current_id() -> String:
+	return _current
 
 
 func _body_speed() -> float:

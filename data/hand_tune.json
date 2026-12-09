@@ -1,0 +1,9 @@
+{
+  "tools": {},
+  "arm": {
+    "upper": 0.55,
+    "forearm": 0.4,
+    "elbow_down": 0.15,
+    "shoulder": [0.3, -0.34, 0.06]
+  }
+}
