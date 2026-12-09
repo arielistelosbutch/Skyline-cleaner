@@ -218,7 +218,16 @@ static func held(t: ToolData) -> Node3D:
 			# zbytek visí z pěsti dolů a houpe se při chůzi a otáčení (fyzika látky)
 			var micro := t.id == "rag_micro"
 			var cloth := ClothRag.new(Vector2(0.27, 0.24) if micro else Vector2(0.25, 0.22), "micro" if micro else "rag")
-			var fist := Vector3(-0.01, 0.02, -0.07)
+			# kotva = konec zápěstí; celá pěst (dlaň, prsty, hadr) je natočená
+			# o 30° doleva kolem ní, ať se dlaň nepropadá do předloktí
+			var fist_w := Vector3(-0.01, 0.02, -0.07)
+			var wrist := fist_w + Vector3(-0.026, -0.05, 0.034)
+			var pivot := Node3D.new()
+			pivot.name = "FistPivot"
+			pivot.position = wrist
+			pivot.rotation = Vector3(0, 0, deg_to_rad(30.0))
+			root.add_child(pivot)
+			var fist := fist_w - wrist
 			cloth.plane = Basis(Vector3.UP, 0.35)
 			cloth.pin_center = Vector2(0.0, cloth.size.y * 0.5 - 0.012)
 			cloth.pin_radii = Vector2(0.034, 0.03)
@@ -226,7 +235,7 @@ static func held(t: ToolData) -> Node3D:
 			cloth.auto = true
 			cloth.auto_offset = Transform3D(Basis.IDENTITY, fist + Vector3(0, -0.035 - (cloth.size.y * 0.5 - 0.012), 0))
 			cloth.mat.albedo_color = t.color
-			root.add_child(cloth)
+			pivot.add_child(cloth)
 			var rb := MeshBuilder.new(3)
 			var rc := t.color.darkened(0.08)
 			# zmačkaná látka uvnitř pěsti a cíp nad palcem
@@ -238,9 +247,10 @@ static func held(t: ToolData) -> Node3D:
 				rb.add_box(Vector3(0.045 - q * 0.006, 0.006, 0.03), fist + Vector3(cos(qa) * 0.006, 0.06 + q * 0.005, sin(qa) * 0.006), rc.lightened(0.04 * (q % 2)), qb, 0.0)
 			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.04, 0.03, 0.036)), fist + Vector3(0, -0.046, 0)), rc.darkened(0.05), 0.0)
 			grip_hand(rb, Transform3D(Basis(Vector3.UP, -1.72), fist), 0.018)
-			var wrist := fist + Vector3(-0.026, -0.05, 0.034)
-			forearm(rb, wrist, wrist + arm_dir)
-			root.add_child(_mi(rb.commit()))
+			pivot.add_child(_mi(rb.commit()))
+			var ab := MeshBuilder.new(3)
+			forearm(ab, wrist, wrist + arm_dir)
+			root.add_child(_mi(ab.commit()))
 	if t.auto_dose > 0.0:
 		# elektrický stěrač: průhledná nádržka a tělo s motorem pod lištou
 		var eb := MeshBuilder.new(6)

@@ -5626,6 +5626,9 @@ func _shots_ruka(player: Player) -> void:
 	await _frames(5)
 	ContractManager.accept("novak_bungalow")
 	var w := WindowRegistry.find_window("novak_w1_obyvak")
+	if OS.get_environment("RUKA_GIF") != "":
+		await _ruka_gif(player, w, OS.get_environment("RUKA_GIF"))
+		return
 	for id in tools:
 		if only != "" and not (only.split("|") as Array).has(id):
 			continue
@@ -5655,6 +5658,51 @@ func _shots_ruka(player: Player) -> void:
 		await _shot("r_myti_" + id)
 		player.cleaning.debug_press = false
 		player.end_cleaning()
+
+
+## Snímky pro GIF (spouštět s --fixed-fps 30): chůze s hadrem v pěsti, pak ruka na okno a mytí.
+func _ruka_gif(player: Player, w: CleanableWindow, id: String) -> void:
+	var n := 0
+	GameState.set_active(id)
+	player.hold(id)
+	_look(player, Vector3(-30.0, 0.02, -2.0), Vector3(-10.0, 0.6, -2.0))
+	await _frames(20)
+	# chůze k oknu s mírným rozhlížením
+	Input.action_press("move_forward")
+	for i in 36:
+		player.rotate_y(sin(i * 0.18) * 0.012)
+		await _frames(2)
+		await _shot("g_%03d" % n)
+		n += 1
+	Input.action_release("move_forward")
+	for i in 8:
+		await _frames(2)
+		await _shot("g_%03d" % n)
+		n += 1
+	# přiložení ruky na okno a mytí
+	w.reset_state()
+	player.cleaning.rinse()
+	_stand_before(player, w, 0.93, 1.3)
+	player.begin_cleaning(w, w.plane_to_world(Vector2(0.45, 0.6)))
+	for i in 12:
+		await _frames(2)
+		await _shot("g_%03d" % n)
+		n += 1
+	player.cleaning.spray()
+	player.cleaning.debug_press = true
+	for i in 40:
+		player.cleaning.on_mouse_motion(Vector2(9.0 * sin(i * 0.3), 5.0 * cos(i * 0.3)))
+		await _frames(1)
+		player.cleaning.on_mouse_motion(Vector2(9.0 * sin(i * 0.3 + 0.15), 5.0 * cos(i * 0.3 + 0.15)))
+		await _frames(1)
+		await _shot("g_%03d" % n)
+		n += 1
+	player.cleaning.debug_press = false
+	player.end_cleaning()
+	for i in 14:
+		await _frames(2)
+		await _shot("g_%03d" % n)
+		n += 1
 
 
 ## Pěkné mytí: hadr s fyzikou látky, tíha nasáklého hadru, kapky na skle.
