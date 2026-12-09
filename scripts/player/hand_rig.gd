@@ -4,6 +4,11 @@ extends Node3D
 ## na skle; zápěstí se natáčí podle směru tahu, hadr se při přitlačení zplacatí.
 
 const SKIN := Color(0.93, 0.74, 0.6)
+## Délky kostí paže (rameno → loket, loket → zápěstí) pro loket s IK.
+const UPPER_LEN := 0.55
+const FOREARM_LEN := 0.4
+## Zápěstí v souřadnicích dlaně (střed manžety rukavice).
+const WRIST_LOCAL := Vector3(0.0, -0.085, 0.006)
 
 var rag_node: MeshInstance3D
 var palm: MeshInstance3D
@@ -44,6 +49,10 @@ var _hand_meshes: Array[ArrayMesh] = []
 var _curl := 0.3
 var _press_kick := 0.0
 var _was_press := false
+## Vzdálenost rameno–zápěstí v posledním snímku (pro testy lokte).
+var last_reach := 0.0
+var debug_elbow_cam := Vector3.ZERO
+var debug_wrist_cam := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -291,14 +300,14 @@ func pose(c: CleaningController, delta: float) -> void:
 		pole_tip.global_transform = Transform3D(pb, head)
 		grip.global_transform = Transform3D(ToolVisuals.grip_basis(ax), grip_at + ax * 0.12)
 		palm_pos = grip_at + ax * 0.12
-		wrist = palm_pos - ax * 0.06 + cam.basis.x * 0.03
+		wrist = _grip_wrist(0.016)
 	elif squeegee:
 		# Ruka svírá rukojeť stěrky (rukojeť jde od lišty šikmo dolů a od skla).
 		var hax := rb * Vector3(0, 0.85, -0.52)
 		var hc := contact + rb * Vector3(0, -0.115, 0.093)
 		grip.global_transform = Transform3D(ToolVisuals.grip_basis(hax), hc)
 		palm_pos = hc
-		wrist = hc - hax * 0.07
+		wrist = _grip_wrist(0.016)
 	elif _visual == "brush":
 		# Kotouč se točí, tělo strojku a ruka stojí.
 		var sb := Basis(right, _tilt.y * 0.5) * base
@@ -307,24 +316,28 @@ func pose(c: CleaningController, delta: float) -> void:
 		var bc := contact + sb * Vector3(0, -0.02, 0.17)
 		grip.global_transform = Transform3D(ToolVisuals.grip_basis(-bax) * Basis(Vector3.UP, PI * 0.5), bc)
 		palm_pos = bc
-		wrist = bc + bax * 0.1
+		wrist = _grip_wrist(0.034)
 	elif _visual == "finger":
 		# ruka s ukazováčkem: zápěstí za pěstí, kousek pod ní
 		wrist = contact + n * 0.14 - up * 0.03 + right * 0.01
 	elif _visual == "sponge":
 		palm_pos = contact + n * (0.06 + 0.008 * (1.0 - c.press))
 		palm.global_transform = Transform3D(rb, palm_pos)
-		wrist = palm_pos + n * 0.02 - up * 0.075 + right * 0.01
+		wrist = palm.global_transform * WRIST_LOCAL
 	else:
 		palm.global_transform = Transform3D(rb, palm_pos)
-		wrist = palm_pos + n * 0.02 - up * 0.075 + right * 0.01
+		# zápěstí sedí na manžetě rukavice a natáčí se s dlaní
+		wrist = palm.global_transform * WRIST_LOCAL
 
-	var shoulder := cam.origin + cam.basis * Vector3(0.34, -0.6, 0.12)
-	var mid := (shoulder + wrist) * 0.5
-	var elbow := mid - up * 0.15 + right * 0.08 + n * 0.1
+	# rameno vpravo pod kamerou; nadloktí vjíždí do obrazu z pravého okraje
+	var shoulder := cam.origin + cam.basis * (Vector3(0.34, -0.6, 0.12) if _tele else Vector3(0.3, -0.34, 0.06))
+	last_reach = shoulder.distance_to(wrist)
+	var elbow := arm_ik(shoulder, wrist, UPPER_LEN, FOREARM_LEN, cam.basis.x * 1.0 - cam.basis.y * 0.15)
 	_place_limb(forearm, wrist, elbow)
 	_place_limb(upper_arm, elbow, shoulder)
 	elbow_ball.global_position = elbow
+	debug_elbow_cam = cam.affine_inverse() * elbow
+	debug_wrist_cam = cam.affine_inverse() * wrist
 
 	# Levá ruka se sprejem se krátce objeví při stříknutí.
 	if _bottle_t > 0.0:
@@ -336,6 +349,33 @@ func pose(c: CleaningController, delta: float) -> void:
 		bottle.global_transform = Transform3D(Basis.looking_at(target - bpos, Vector3.UP), bpos)
 	else:
 		bottle.visible = false
+
+
+## Loket ze dvou kostí pevné délky: u těla se zalomí (ven a dolů ve směru pole),
+## na plný dosah se napne do přímky. Když je ruka ještě dál, obě kosti se
+## rovnoměrně protáhnou, ať se dlaň nikdy neodpojí.
+static func arm_ik(shoulder: Vector3, wrist: Vector3, l1: float, l2: float, pole: Vector3) -> Vector3:
+	var d := wrist - shoulder
+	var dist := d.length()
+	if dist < 0.001:
+		return shoulder + pole.normalized() * l1
+	var dir := d / dist
+	if dist >= l1 + l2:
+		return shoulder + dir * dist * l1 / (l1 + l2)
+	dist = maxf(dist, absf(l1 - l2) + 0.01)
+	var a := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+	var h := sqrt(maxf(0.0, l1 * l1 - a * a))
+	var side := pole - dir * pole.dot(dir)
+	if side.length_squared() < 0.0001:
+		side = dir.cross(Vector3.RIGHT)
+	return shoulder + dir * a + side.normalized() * h
+
+
+## Zápěstí u ruky svírající rukojeť: pod dlaní (ne na ose rukojeti), takže se
+## při natočení nástroje natáčí s ní.
+func _grip_wrist(r: float) -> Vector3:
+	var R := r + 0.01
+	return grip.global_transform * Vector3(R * 0.8 + 0.016, -0.072, R * 0.55 + 0.01)
 
 
 ## Nejmenší vzdálenost bodu meshe (rohy jeho AABB) od počátku ve směru n.

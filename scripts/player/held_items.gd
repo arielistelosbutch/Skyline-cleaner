@@ -10,6 +10,9 @@ var _current := ""
 var _chair_view: MeshInstance3D
 var _chair_rest := Transform3D.IDENTITY
 var _sway := Vector2.ZERO
+## Houpání ruky při chůzi (fáze kroku a jak moc se jde).
+var _walk_t := 0.0
+var _walk := 0.0
 var _kick := 0.0
 var _dip := 0.0
 var _t := 0.0
@@ -143,10 +146,15 @@ func _process(delta: float) -> void:
 	var breathe := sin(_t * 1.3) * 0.003
 	_retract = lerpf(_retract, _wall_retract(), 1.0 - exp(-14.0 * delta))
 	var off := Vector3(-_sway.x - _retract * 0.08, _sway.y + breathe - _dip * _dip * 0.12 - _retract * 0.14, _kick * 0.04 + _retract)
+	# lehké houpání ruky do kroku: osmička do stran a nahoru, mírné natočení
+	var hs := _body_speed()
+	_walk = lerpf(_walk, clampf(hs / 4.0, 0.0, 1.0), 1.0 - exp(-6.0 * delta))
+	_walk_t += delta * hs * 1.9
+	var sw := Vector3(sin(_walk_t) * 0.014, -absf(cos(_walk_t)) * 0.012 + 0.006, 0.0) * _walk
 	var n: Node3D = _items.get(_current)
 	if n:
-		n.position = REST + off
-		n.rotation = Vector3(_kick * 0.25, 0.0, 0.0)
+		n.position = REST + off + sw
+		n.rotation = Vector3(_kick * 0.25 + sin(_walk_t * 2.0) * 0.03 * _walk, sin(_walk_t) * 0.05 * _walk, sin(_walk_t) * 0.07 * _walk)
 	if _left:
 		_left_t = maxf(_left_t - delta, 0.0)
 		_left.visible = _left_t > 0.0
@@ -158,6 +166,14 @@ func _process(delta: float) -> void:
 			_left.rotation = Vector3(kick * 0.25, 0.0, 0.0)
 	if _chair_view.visible:
 		_chair_view.position = _chair_rest.origin + Vector3(-_sway.x, _sway.y + breathe, 0.0)
+
+
+func _body_speed() -> float:
+	var cam := get_parent() as Node3D
+	var body := cam.get_parent() as CharacterBody3D if cam else null
+	if body == null or not body.is_on_floor():
+		return 0.0
+	return Vector2(body.velocity.x, body.velocity.z).length()
 
 
 ## O kolik (m) stáhnout nástroj k tělu podle vzdálenosti překážky před kamerou.

@@ -219,13 +219,13 @@ static func held(t: ToolData) -> Node3D:
 			var micro := t.id == "rag_micro"
 			var cloth := ClothRag.new(Vector2(0.27, 0.24) if micro else Vector2(0.25, 0.22), "micro" if micro else "rag")
 			# kotva = konec zápěstí; celá pěst (dlaň, prsty, hadr) je natočená
-			# o 30° doleva kolem ní, ať se dlaň nepropadá do předloktí
+			# o 40° doleva kolem ní (bříška prstů míří k hráči), ať se dlaň nepropadá do předloktí
 			var fist_w := Vector3(-0.01, 0.02, -0.07)
 			var wrist := fist_w + Vector3(-0.026, -0.05, 0.034)
 			var pivot := Node3D.new()
 			pivot.name = "FistPivot"
 			pivot.position = wrist
-			pivot.rotation = Vector3(0, 0, deg_to_rad(30.0))
+			pivot.rotation = Vector3(0, 0, deg_to_rad(40.0))
 			root.add_child(pivot)
 			var fist := fist_w - wrist
 			cloth.plane = Basis(Vector3.UP, 0.35)
