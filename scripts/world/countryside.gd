@@ -434,6 +434,10 @@ func _garage_base() -> void:
 
 	var tablet := SimpleInteractable.create("[E] Pracovní tablet", func(_p): get_tree().call_group("ui_root", "open_tablet"), Vector3(0.5, 0.2, 0.4), Vector3(-0.6, 1.05, -2.8))
 	g.add_child(tablet)
+	# pracovní stůl: údržba nástrojů, s Míchací sadou i míchání přípravků
+	var bench := SimpleInteractable.create("[E] Pracovní stůl – údržba nástrojů", func(_p): get_tree().call_group("ui_root", "open_workshop", ""), Vector3(0.75, 0.35, 0.55), Vector3(-1.75, 1.12, -2.85))
+	bench.prompt_fn = func(_p) -> String: return "[E] Pracovní stůl – údržba nástrojů a míchání přípravků" if Mixing.available() else ""
+	g.add_child(bench)
 	var bucket := SimpleInteractable.create("[E] Vymáchat hadr / namočit houbičku, doplnit rozprašovač (kýbl)", _rinse_rag, Vector3(0.45, 0.5, 0.45), Vector3(1.9, 0.35, 1.6))
 	bucket.add_to_group("water_source")
 	g.add_child(bucket)

@@ -20,6 +20,10 @@ signal area_unlocked(area_id: String)
 signal tank_changed(value: float, capacity: float)
 ## Změna vzhledu firmy (lak dodávky, polep, oblečení).
 signal cosmetics_changed()
+## Zapnutí/vypnutí zenového režimu v nastavení.
+signal zen_changed()
+## Dárek od souseda se objevil na základně (Etapa „mechaniky").
+signal gift_arrived(kind: String)
 ## Drobné herní akce pro tutoriál (např. "rinse" = vymáchání nástroje).
 signal tutorial_event(id: String)
 

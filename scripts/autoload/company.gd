@@ -10,6 +10,10 @@ extends Node
 
 signal badge_earned(id: String)
 signal changed()
+## Fotky před a po zakázkou jsou hotové (karta Zakázka splněna je ukáže).
+signal photo_pair_ready(id: String, before_path: String, after_path: String)
+## Nový vzkaz nebo dárek od souseda.
+signal note_added()
 
 const AREA_NAMES := {"venkov": "Lipová Lhota", "predmesti": "Javorov", "mesto": "Brodec", "velkomesto": "Horizont", "cesminova": "Cesmínová ulice", "vresna": "Lázně Vřesná"}
 const AREA_ORDER := ["venkov", "predmesti", "mesto", "velkomesto", "cesminova", "vresna"]
@@ -26,6 +30,8 @@ const REGULAR_SLOTS := 3
 const FINALE := "vm_horizont_finale"
 const ALBUM_DIR := "user://album"
 const PHOTO_SIZE := Vector2i(640, 360)
+## Vrstva, kterou fotky do alba nevidí (značky nad okny apod.).
+const HIDE_IN_PHOTO := 1 << 19
 
 ## Odznaky: stat = co se počítá (viz value()), goal = kolik je potřeba, tier 1–3 = bronz/stříbro/zlato.
 const BADGES := [
@@ -75,6 +81,12 @@ var regulars := {}
 var due := {}
 var regulars_unlocked := false
 var photo_counter := 0
+## Fotky „před" (pořízené při přijetí zakázky): id zakázky -> cesta k obrázku.
+var before := {}
+## Poslední dvojice před/po (pro kartu „Zakázka splněna"): {id, before, after}.
+var last_pair := {}
+## Vzkazy a dárky od sousedů (nejnovější na konci): {kind, from, text, day}.
+var notes: Array = []
 var _last_day := -1
 ## V testech se fotky budov nefotí.
 static var photos_enabled := true
@@ -97,6 +109,9 @@ func reset() -> void:
 	due.clear()
 	regulars_unlocked = false
 	photo_counter = 0
+	before.clear()
+	last_pair = {}
+	notes.clear()
 	_last_day = GameState.day
 
 
@@ -354,15 +369,51 @@ func _on_contract(id: String, money: int, _xp: int) -> void:
 		regulars_unlocked = true
 		Events.toast("Po Horizontu se ozývají stálí klienti! V tabletu (Firma a dodávka → Stálí klienti) s nimi uzavřeš smlouvu na úklid jednou týdně s příplatkem.", "money")
 	# pamětní list do alba: poprvé dokončená stálá zakázka (poptávky jsou jen v historii)
+	# – s fotkou před a po; u ostatních zakázek se dvojice ukáže jen na kartě „Zakázka splněna"
+	var bpath := str(before.get(id, ""))
+	before.erase(id)
+	var entry := {
+		"kind": "zakazka", "id": id, "title": c.title, "location": c.location,
+		"day": GameState.day + 1, "season": _season_name(), "clock": GameState.clock,
+		"money": money, "windows": c.window_ids.size(), "photo": "", "before": bpath,
+	}
 	if times == 1 and not ContractManager.is_offer(id):
-		var entry := {
-			"kind": "zakazka", "id": id, "title": c.title, "location": c.location,
-			"day": GameState.day + 1, "season": _season_name(), "clock": GameState.clock,
-			"money": money, "windows": c.window_ids.size(), "photo": "",
-		}
 		album.append(entry)
-		_photo_building.call_deferred(c, entry)
+	_drop_temp_pair()
+	last_pair = {"id": id, "before": bpath, "after": ""}
+	_photo_building.call_deferred(c, entry, true)
 	check()
+
+
+## Fotka „před": při přijetí nové zakázky (ne při pokračování v rozdělané).
+func snap_before(id: String) -> void:
+	var c := ContractManager.get_contract(id)
+	if c == null or not photos_enabled or DisplayServer.get_name() == "headless":
+		return
+	var old := str(before.get(id, ""))
+	if old != "" and FileAccess.file_exists(old) and not _in_album(old):
+		DirAccess.remove_absolute(old)
+	before[id] = ""
+	var img := await _render_building(c)
+	if img == null:
+		return
+	before[id] = _save_album_image(img)
+
+
+## Dvojice fotek u zakázky, která nejde do alba, se smaže, až přijde další.
+func _drop_temp_pair() -> void:
+	for k in ["before", "after"]:
+		var pth := str(last_pair.get(k, ""))
+		if pth != "" and FileAccess.file_exists(pth) and not _in_album(pth) and not before.values().has(pth):
+			DirAccess.remove_absolute(pth)
+	last_pair = {}
+
+
+func _in_album(path: String) -> bool:
+	for e in album:
+		if str(e.get("photo", "")) == path or str(e.get("before", "")) == path:
+			return true
+	return false
 
 
 func _season_name() -> String:
@@ -375,9 +426,24 @@ func _season_name() -> String:
 
 ## Fotka budovy pro pamětní list: kamera v SubViewportu (sdílí svět) se postaví
 ## před okna zakázky tak, aby byla vidět všechna, a jednou vyrenderuje snímek.
-func _photo_building(c: ContractData, entry: Dictionary) -> void:
+## pair = výsledek je zároveň fotka „po" pro kartu Zakázka splněna.
+func _photo_building(c: ContractData, entry: Dictionary, pair: bool = false) -> void:
 	if not photos_enabled or DisplayServer.get_name() == "headless":
 		return
+	# okna se po dokončení ještě chvíli dočišťují (prolnutí 0,9 s) – počkáme na lesk
+	await get_tree().create_timer(1.1).timeout
+	var img := await _render_building(c)
+	if img == null:
+		return
+	entry["photo"] = _save_album_image(img)
+	if pair and str(last_pair.get("id", "")) == c.id:
+		last_pair["after"] = entry["photo"]
+		photo_pair_ready.emit(c.id, str(last_pair.get("before", "")), entry["photo"])
+	changed.emit()
+
+
+## Kam postavit fotoaparát, aby byla vidět všechna okna zakázky: [oko, cíl] nebo [].
+static func frame_contract(c: ContractData) -> Array:
 	var pts: Array[Vector3] = []
 	var nrm := Vector3.ZERO
 	for wid in c.window_ids:
@@ -386,7 +452,7 @@ func _photo_building(c: ContractData, entry: Dictionary) -> void:
 			pts.append(w.global_position)
 			nrm += w.normal()
 	if pts.is_empty():
-		return
+		return []
 	var center := Vector3.ZERO
 	for p in pts:
 		center += p
@@ -395,30 +461,46 @@ func _photo_building(c: ContractData, entry: Dictionary) -> void:
 	if nrm.length() < 0.2:
 		nrm = Vector3.BACK
 	nrm = nrm.normalized()
-	var ext := 2.0
+	var ext := 1.5
 	for p in pts:
 		ext = maxf(ext, p.distance_to(center))
-	var dist := clampf(ext * 1.7 + 4.0, 7.0, 90.0)
-	var eye := center + nrm * dist + Vector3(0, minf(2.0 + ext * 0.25, 12.0), 0)
+	# blíž než dřív, ať je na fotce „před" vidět špína na skle
+	var dist := clampf(ext * 1.3 + 2.6, 5.0, 90.0)
+	var eye := center + nrm * dist + Vector3(0, minf(1.2 + ext * 0.2, 12.0), 0)
 	eye.y = maxf(eye.y, 1.7)
+	return [eye, center]
+
+
+func _render_building(c: ContractData) -> Image:
+	var fr := frame_contract(c)
+	if fr.is_empty():
+		return null
 	var vp := SubViewport.new()
 	vp.size = PHOTO_SIZE
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var cam := Camera3D.new()
 	cam.fov = 55.0
 	cam.far = 1500.0
+	cam.cull_mask = 0xFFFFF & ~HIDE_IN_PHOTO
+	# bez interpolace fyziky – jinak by první snímek mohl vzniknout „cestou" z počátku světa
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	vp.add_child(cam)
 	get_tree().root.add_child(vp)
+	var eye: Vector3 = fr[0]
+	var center: Vector3 = fr[1]
 	cam.global_transform = Transform3D(Basis.looking_at(center - eye, Vector3.UP), eye)
+	cam.reset_physics_interpolation()
 	cam.current = true
+	await RenderingServer.frame_post_draw
+	# druhý snímek (první může mít ještě neaktualizovanou kameru)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
 	vp.queue_free()
 	if img == null or img.is_empty():
-		return
-	entry["photo"] = _save_album_image(img)
-	changed.emit()
+		return null
+	return img
 
 
 func _save_album_image(img: Image) -> String:
@@ -453,7 +535,8 @@ static func load_photo(path: String) -> Texture2D:
 
 func to_dict() -> Dictionary:
 	return {"badges": badges.duplicate(true), "album": album.duplicate(true), "area_rep": area_rep.duplicate(),
-		"regulars": regulars.duplicate(), "due": due.keys(), "regulars_unlocked": regulars_unlocked, "photo_counter": photo_counter}
+		"regulars": regulars.duplicate(), "due": due.keys(), "regulars_unlocked": regulars_unlocked, "photo_counter": photo_counter,
+		"before": before.duplicate(), "notes": notes.duplicate(true)}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -475,6 +558,10 @@ func from_dict(d: Dictionary) -> void:
 			due[str(k)] = true
 	regulars_unlocked = bool(d.get("regulars_unlocked", false)) or int(ContractManager.times_done.get(FINALE, 0)) > 0
 	photo_counter = int(d.get("photo_counter", 0))
+	var bf: Dictionary = d.get("before", {})
+	for k in bf:
+		before[str(k)] = str(bf[k])
+	notes = (d.get("notes", []) as Array).duplicate(true)
 	_last_day = GameState.day
 	check(true)
 
@@ -502,3 +589,13 @@ func _retro() -> void:
 	regulars_unlocked = int(ContractManager.times_done.get(FINALE, 0)) > 0
 	_last_day = GameState.day
 	check(true)
+
+
+# ------------------------------------------------------------------ vzkazy od sousedů
+
+func add_note(kind: String, from: String, text: String, photo: String = "") -> void:
+	notes.append({"kind": kind, "from": from, "text": text, "day": GameState.day + 1, "photo": photo})
+	while notes.size() > 40:
+		notes.pop_front()
+	note_added.emit()
+	changed.emit()

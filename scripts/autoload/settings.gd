@@ -28,6 +28,10 @@ var check_updates := true
 var perfectionist := false
 ## Etapa 9: chodci, pejskaři a cyklisté na ulicích (vypnutím ulehčíš slabšímu PC).
 var pedestrians := true
+## Zenový režim: žádný spěch ani starost o peníze – bez časových bonusů, peníze
+## a zkušenosti se v rozhraní neukazují, rozprašovač se nevyprázdní a nástroje
+## se neopotřebují. Odměny se dál připisují (na nákup v obchodě).
+var zen := false
 
 const AA_NAMES := ["Vypnuto", "Rychlé (FXAA)", "MSAA 2×", "MSAA 4×"]
 
@@ -56,6 +60,7 @@ func load_settings() -> void:
 	check_updates = bool(cf.get_value("game", "check_updates", check_updates))
 	perfectionist = bool(cf.get_value("game", "perfectionist", perfectionist))
 	pedestrians = bool(cf.get_value("game", "pedestrians", pedestrians))
+	zen = bool(cf.get_value("game", "zen", zen))
 
 
 func save_settings() -> void:
@@ -75,6 +80,7 @@ func save_settings() -> void:
 	cf.set_value("game", "check_updates", check_updates)
 	cf.set_value("game", "perfectionist", perfectionist)
 	cf.set_value("game", "pedestrians", pedestrians)
+	cf.set_value("game", "zen", zen)
 	cf.save(PATH)
 
 

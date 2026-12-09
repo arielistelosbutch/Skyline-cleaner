@@ -77,9 +77,18 @@ var _wring_cd := 0.0
 var _soil_hint := false
 ## Od kolika je nástroj „plný špinavé vody" (čistí hůř, rada vyždímat).
 const SOIL_WARN := 0.6
+## Péče o nástroje: které nástroje hráč použil na aktuálním okně (po umytí se opotřebí).
+var _used := {}
+var _used_win := ""
+## Ptačí hnízdo na parapetu: kolem něj se myje pomalu (rychlé tahy skoro nečistí).
+const NEST_R := 0.32
+const NEST_CAREFUL := 0.32
+var _nest_hint_win := ""
+var near_nest := false
 
 
 func _ready() -> void:
+	Events.window_completed.connect(_on_window_done)
 	_dust = CPUParticles3D.new()
 	_dust.top_level = true
 	_dust.emitting = false
@@ -216,6 +225,35 @@ func begin(w: CleanableWindow, hit_point: Vector3) -> bool:
 	_announce_dirt()
 	_spin_tip()
 	return true
+
+
+## Okno je umyté: nástroje, které na něm hráč použil, se trochu opotřebí.
+func _on_window_done(id: String) -> void:
+	if id != _used_win:
+		return
+	for k in _used:
+		GameState.add_wear(str(k), GameState.WEAR_PER_WINDOW)
+	_used.clear()
+	_used_win = ""
+
+
+## Hnízdo na parapetu: blízko něj rychlý tah skoro nečistí a mláďata se leknou.
+## Pomalé, jemné tahy čistí normálně. Vrací násobič čištění.
+func _nest_care() -> float:
+	near_nest = false
+	if window == null or not window.has_nest():
+		return 1.0
+	var reach := NEST_R + (tool.blade_width * 0.5 if tool.shape == "blade" else tool.radius)
+	if rag.distance_to(window.nest_pos) > reach:
+		return 1.0
+	near_nest = true
+	if _nest_hint_win != window.window_id:
+		_nest_hint_win = window.window_id
+		Events.cleaning_hint.emit("Na parapetu je ptačí hnízdo s mláďaty. Kolem něj myj pomalu a jemně – rychlé tahy je vyděsí a skoro nečistí.")
+	if speed > NEST_CAREFUL:
+		window.scare_nest()
+		return 0.15
+	return 1.0
 
 
 ## Jednorázová rada k rotačnímu kartáči (za hru jednou).
@@ -414,6 +452,7 @@ func update(delta: float) -> void:
 			_auto_dose(delta)
 		if tool.stroke_bonus > 0.0:
 			mult *= lerpf(1.0, lerpf(0.55, 1.2, smoothstep(0.0, 0.3, stroke_len)), tool.stroke_bonus)
+		mult *= _nest_care()
 		if not _was_pressing:
 			removed += window.press(rag, tool)
 			Audio.play("cloth", -12.0, 1.1)
@@ -443,7 +482,13 @@ func update(delta: float) -> void:
 						Events.cleaning_hint.emit("Hadr je nasáklý vodou a těžký – vyždímej ho [R], půjde to lehčeji.")
 		_soil(removed, window.mask.last_absorbed if window.mask else 0.0)
 		_check_weak(delta, blade)
+		if removed > 0.0:
+			if _used_win != window.window_id:
+				_used.clear()
+				_used_win = window.window_id
+			_used[tool.id] = true
 	else:
+		near_nest = false
 		stroke_len = 0.0
 		_weak_t = 0.0
 	_was_pressing = pressing and press > 0.6

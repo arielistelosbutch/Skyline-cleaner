@@ -162,7 +162,8 @@ func reward_xp(id: String) -> int:
 ## Zbývající čas pro bonus za rychlost v sekundách (záporné = bonus propadl, INF = bez bonusu).
 func bonus_time_left(id: String) -> float:
 	var c: ContractData = contracts.get(id)
-	if c == null or c.bonus_time_min <= 0.0:
+	# zenový režim: žádné časové cíle
+	if c == null or c.bonus_time_min <= 0.0 or Settings.zen:
 		return INF
 	return c.bonus_time_min * 60.0 - float(elapsed.get(id, 0.0))
 
@@ -199,6 +200,9 @@ func accept(id: String) -> void:
 	if active_id != "" and active_id != id:
 		state[active_id] = "paused"
 	var resumed: bool = state.get(id) == "paused"
+	# fotka „před" (do alba a na kartu Zakázka splněna); rozdělaná zakázka si nechá tu první
+	if not resumed or not Company.before.has(id):
+		Company.snap_before.call_deferred(id)
 	state[id] = "active"
 	active_id = id
 	var txt := "Pokračuješ v zakázce: %s" if resumed else ("Pravidelný úklid přijat: %s" if is_repeat(id) else "Zakázka přijata: %s")

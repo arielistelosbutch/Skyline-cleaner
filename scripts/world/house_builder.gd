@@ -275,6 +275,9 @@ func _opening(side: String, sx: Transform3D, o: Dictionary, u0: float, u1: float
 		cw.dirt_level = o.get("dirt", 1.0)
 		cw.dirt_profile = o.get("profile", spec.get("dirt_profile", ""))
 		cw.transform = glass_xf
+		# ptačí hnízdo se vejde jen na venkovní parapet obytného domu
+		if v0 > 0.3 and gw >= 0.55 and spec.get("interior", false):
+			cw.set_meta("nest_ok", true)
 		root.add_child(cw)
 		# Velké budovy nemají interiér – za omyvatelné sklo dáme jen levnou „místnost".
 		if not spec.get("interior", false) and spec.get("backdrop", true):

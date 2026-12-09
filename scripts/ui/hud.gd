@@ -27,6 +27,10 @@ var _hint_time := 0.0
 var _shown_money := 0.0
 var _target_money := 0
 var _arrived := false
+## Peníze se na kartě „Zakázka splněna" přisypou až s mincemi – do té doby počítadlo čeká.
+var _money_hold := 0.0
+var _zen_label: Label
+var _top_right: PanelContainer
 
 
 var _clock: Label
@@ -61,6 +65,7 @@ func _ready() -> void:
 
 	# vpravo nahoře – peníze a úroveň
 	var top_right := PanelContainer.new()
+	_top_right = top_right
 	top_right.add_theme_stylebox_override("panel", UITheme.box(Color(0.1, 0.13, 0.15, 0.55), 14, 16, 14))
 	top_right.custom_minimum_size = Vector2(230, 0)
 	UITheme.place(top_right, Vector2(1.0, 0.0), Vector2(-250, 20), Vector2(230, 0))
@@ -90,6 +95,11 @@ func _ready() -> void:
 	_clock = UITheme.label("", 14, Color(0.8, 0.88, 0.95))
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	tv.add_child(_clock)
+	_zen_label = UITheme.label("Zenový režim  ·  jen mytí", 15, Color(0.75, 0.95, 0.85), true)
+	_zen_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_zen_label.visible = false
+	tv.add_child(_zen_label)
+	tv.move_child(_zen_label, 0)
 
 	# vlevo nahoře – aktuální úkol
 	var obj_panel := PanelContainer.new()
@@ -162,7 +172,8 @@ func _ready() -> void:
 	UITheme.place(nav, Vector2(0.5, 0.0), Vector2(-NavArrow.WIDTH * 0.5, 10), Vector2(NavArrow.WIDTH, NavArrow.HEIGHT))
 	add_child(nav)
 
-	Events.money_changed.connect(func(v: int, _d: int) -> void: _target_money = v)
+	Events.money_changed.connect(_on_money)
+	Events.xp_changed.connect(_on_xp)
 	Events.equipment_changed.connect(func(_id: String) -> void: _update_equip())
 	Events.tank_changed.connect(func(_v: float, _c: float) -> void: _update_equip())
 	Events.inventory_changed.connect(_update_equip)
@@ -173,8 +184,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if player == null:
 		return
-	# plynulé načítání peněz
-	_shown_money = lerpf(_shown_money, _target_money, 1.0 - exp(-6.0 * delta))
+	# plynulé načítání peněz (po zakázce až s doletem mincí, pak pomalejší „načítání")
+	if _money_hold > 0.0:
+		_money_hold -= delta
+	else:
+		var big := absf(_target_money - _shown_money) > 300.0
+		_shown_money = lerpf(_shown_money, _target_money, 1.0 - exp(-(3.2 if big else 6.0) * delta))
 	if absf(_shown_money - _target_money) < 0.5:
 		_shown_money = _target_money
 	_money.text = UITheme.money(int(round(_shown_money)))
@@ -182,6 +197,15 @@ func _process(delta: float) -> void:
 	_xp_bar.max_value = GameState.xp_to_next()
 	_xp_bar.value = GameState.xp
 	_rep.text = "Pověst " + GameState.stars_text(GameState.stars())
+	# zenový režim: žádné peníze, zkušenosti ani pověst na obrazovce
+	var zen := Settings.zen
+	_zen_label.visible = zen
+	_money.visible = not zen
+	_level.visible = not zen
+	_xp_bar.visible = not zen
+	_rep.visible = not zen
+	if zen:
+		_talent_hint.visible = false
 	_update_talent_hint(delta)
 	var parts: Array[String] = []
 	if Settings.day_cycle:
@@ -233,6 +257,79 @@ func _process(delta: float) -> void:
 		_obj_head.text = "ÚKOL"
 		_obj_head.add_theme_color_override("font_color", Color(0.55, 0.85, 0.9))
 		_objective.text = _objective_text()
+
+
+# ------------------------------------------------------------------ animace v rozhraní
+
+func hold_money(t: float) -> void:
+	_money_hold = t
+
+
+## Kde na obrazovce je počítadlo peněz (sem létají mince).
+func money_anchor() -> Vector2:
+	return _money.global_position + Vector2(_money.size.x - 40.0, _money.size.y * 0.5)
+
+
+func _on_money(v: int, d: int) -> void:
+	_target_money = v
+	if d == 0 or Settings.zen or not visible:
+		return
+	if d < 0:
+		_float_text("−" + UITheme.money(-d), Color(1.0, 0.6, 0.5), _money, 0.0)
+	else:
+		# odměnu za zakázku přinesou mince z karty – ta mezitím zavolá hold_money
+		_gain_later.call_deferred(d)
+
+
+func _gain_later(d: int) -> void:
+	if _money_hold <= 0.0:
+		gain_effect(d)
+
+
+func gain_effect(d: int) -> void:
+	_float_text("+" + UITheme.money(d), Color(1.0, 0.88, 0.45), _money, 0.0)
+	pulse_money()
+
+
+func _on_xp(_x: int, _l: int, d: int) -> void:
+	if d <= 0 or Settings.zen or not visible:
+		return
+	_float_text("+%d XP" % d, Color(0.7, 0.9, 1.0), _level, 0.15)
+	var tw := _xp_bar.create_tween()
+	_xp_bar.modulate = Color(1.6, 1.6, 1.3)
+	tw.tween_property(_xp_bar, "modulate", Color.WHITE, 0.6)
+
+
+## Jemné „poskočení" počítadla peněz (dolétly mince / přibyly peníze).
+func pulse_money(strength: float = 1.0) -> void:
+	_money.pivot_offset = Vector2(_money.size.x, _money.size.y * 0.5)
+	var tw := _money.create_tween()
+	_money.scale = Vector2.ONE * (1.0 + 0.16 * strength)
+	_money.modulate = Color(1.35, 1.25, 0.9)
+	tw.set_parallel(true)
+	tw.tween_property(_money, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_money, "modulate", Color.WHITE, 0.6)
+
+
+## Malý text, který pod počítadlem vyjede nahoru a zmizí (+250 Kč, +10 XP).
+func _float_text(text: String, col: Color, under: Control, delay: float) -> void:
+	var l := UITheme.shadow_label(text, 18, col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.size = Vector2(220, 26)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	# vlevo vedle panelu s penězi, ať nepřekrývá úroveň a pověst
+	var start := Vector2(_top_right.global_position.x - 232.0, under.global_position.y + (under.size.y - 26.0) * 0.5)
+	l.global_position = start + Vector2(0, 18)
+	l.modulate.a = 0.0
+	var tw := l.create_tween()
+	tw.tween_interval(delay)
+	tw.set_parallel(true)
+	tw.tween_property(l, "modulate:a", 1.0, 0.2)
+	tw.tween_property(l, "global_position", start, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_interval(0.9)
+	tw.chain().tween_property(l, "modulate:a", 0.0, 0.5)
+	tw.chain().tween_callback(l.queue_free)
 
 
 func _objective_text() -> String:

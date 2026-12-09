@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TalentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/talents/talent_data.gd" id="1_t"]
+
+[resource]
+script = ExtResource("1_t")
+id = "ultra_receptura"
+display_name = "Ultra receptura"
+description = "Odemkne v dílně nanokrystaly – s nimi namícháš vlastní ULTRA přípravek. Do lahve se vejdou další 2 dávky."
+branch = "zrucnost"
+tier = 4
+column = 0
+cost = 3
+max_rank = 1
+requires = PackedStringArray("domaci_chemik", "mestsky_profik")
+effect = "mix_ultra"
+values = PackedFloat32Array(1.0)
+stage = 6

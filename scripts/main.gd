@@ -36,6 +36,9 @@ func _ready() -> void:
 	# Etapa 9: chodci, pejskaři, cyklisté a firemní pes
 	Pedestrians.populate(world)
 	CompanionPet.create(world, world.base)
+	# mechaniky před Etapou 12: dárky od sousedů u garáže a ptačí hnízda na pár oknech
+	NeighbourGifts.create(world, world.base.garage)
+	BirdNests.populate(world)
 	# Zahřátí shaderů: za načítací obrazovkou se kamera podívá do každé oblasti,
 	# aby se materiály zkompilovaly teď, a ne až při první návštěvě (záseky).
 	loading.set_progress(0.85, "Připravuji grafiku")
