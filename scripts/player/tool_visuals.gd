@@ -214,22 +214,31 @@ static func held(t: ToolData) -> Node3D:
 			forearm(b, Vector3(0.012, -0.06, 0.0), Vector3(0.012, -0.06, 0.0) + arm_dir)
 			root.add_child(_mi(b.commit()))
 		_:
-			# hadr přehozený přes dlaň (ruka ho drží zespodu) s fyzikou látky –
-			# okraje visí přes prsty a hranu dlaně a houpou se při chůzi a otáčení
+			# hadr sevřený v pěsti za jeden roh: zmačkaný konec kouká nad palcem,
+			# zbytek visí z pěsti dolů a houpe se při chůzi a otáčení (fyzika látky)
 			var micro := t.id == "rag_micro"
 			var cloth := ClothRag.new(Vector2(0.27, 0.24) if micro else Vector2(0.25, 0.22), "micro" if micro else "rag")
-			cloth.plane = Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, 0.25)
-			cloth.pin_center = Vector2(0.0, 0.025)
-			cloth.pin_radii = Vector2(0.055, 0.07)
+			var fist := Vector3(-0.01, 0.02, -0.07)
+			cloth.plane = Basis(Vector3.UP, 0.35)
+			cloth.pin_center = Vector2(0.0, cloth.size.y * 0.5 - 0.012)
+			cloth.pin_radii = Vector2(0.034, 0.03)
 			cloth.repin()
 			cloth.auto = true
-			var lift := Vector3(0, 0.035, 0)
-			cloth.auto_offset = Transform3D(Basis.IDENTITY, Vector3(0, 0.035, 0.0) + lift)
+			cloth.auto_offset = Transform3D(Basis.IDENTITY, fist + Vector3(0, -0.035 - (cloth.size.y * 0.5 - 0.012), 0))
 			cloth.mat.albedo_color = t.color
 			root.add_child(cloth)
 			var rb := MeshBuilder.new(3)
-			palm_up_hand(rb, Vector3(0.0, 0.012, 0.01) + lift)
-			forearm(rb, Vector3(0.01, 0.03, 0.07) + lift, Vector3(0.01, 0.03, 0.07) + lift + arm_dir)
+			var rc := t.color.darkened(0.08)
+			# zmačkaná látka uvnitř pěsti a cíp nad palcem
+			_limb(rb, fist + Vector3(0, -0.04, 0), fist + Vector3(0, 0.045, 0), 0.017, rc)
+			# cíp nad palcem: pár zmačkaných záhybů, ne koule
+			for q in 4:
+				var qa := q * 1.7
+				var qb := Basis(Vector3.UP, qa) * Basis(Vector3.RIGHT, 0.5 + q * 0.15)
+				rb.add_box(Vector3(0.045 - q * 0.006, 0.006, 0.03), fist + Vector3(cos(qa) * 0.006, 0.06 + q * 0.005, sin(qa) * 0.006), rc.lightened(0.04 * (q % 2)), qb, 0.0)
+			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.04, 0.03, 0.036)), fist + Vector3(0, -0.046, 0)), rc.darkened(0.05), 0.0)
+			grip_hand(rb, Transform3D(Basis(Vector3.UP, -1.72), fist), 0.018)
+			forearm(rb, fist + Vector3(0.03, -0.035, 0.035), fist + Vector3(0.03, -0.035, 0.035) + arm_dir)
 			root.add_child(_mi(rb.commit()))
 	if t.auto_dose > 0.0:
 		# elektrický stěrač: průhledná nádržka a tělo s motorem pod lištou
