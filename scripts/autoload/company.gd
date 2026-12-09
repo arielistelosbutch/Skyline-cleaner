@@ -11,8 +11,8 @@ extends Node
 signal badge_earned(id: String)
 signal changed()
 
-const AREA_NAMES := {"venkov": "Lipová Lhota", "predmesti": "Javorov", "mesto": "Brodec", "velkomesto": "Horizont", "cesminova": "Cesmínová ulice"}
-const AREA_ORDER := ["venkov", "predmesti", "mesto", "velkomesto", "cesminova"]
+const AREA_NAMES := {"venkov": "Lipová Lhota", "predmesti": "Javorov", "mesto": "Brodec", "velkomesto": "Horizont", "cesminova": "Cesmínová ulice", "vresna": "Lázně Vřesná"}
+const AREA_ORDER := ["venkov", "predmesti", "mesto", "velkomesto", "cesminova", "vresna"]
 ## Body pověsti v oblasti pro jednotlivé stupně, jejich názvy a příplatek k odměnám.
 const AREA_LEVELS := [0, 40, 120, 260]
 const AREA_TITLES := ["Nová firma", "Známá firma", "Oblíbená firma", "Firma č. 1"]
@@ -494,6 +494,8 @@ func _retro() -> void:
 			area = "velkomesto"
 		elif loc.begins_with("Cesmínová"):
 			area = "cesminova"
+		elif loc.begins_with("Lázně"):
+			area = "vresna"
 		var c := ContractManager.get_contract(id)
 		var pts := maxi(3, c.reward_xp / 5) if c else 8
 		area_rep[area] = int(area_rep.get(area, 0)) + pts

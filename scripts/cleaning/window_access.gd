@@ -36,8 +36,9 @@ static func top_height(w: CleanableWindow) -> float:
 
 ## Nejnižší stupeň přístupu, který na celé okno stačí. `tele` = hráč má teleskopickou tyč.
 static func tier(w: CleanableWindow, tele: bool = false) -> int:
-	var h := top_height(w) + 0.02
-	var reach := CleaningController.REACH_HIGH + (TELE_BONUS if tele else 0.0)
+	var h := top_height(w) - w.stand_y + 0.02
+	# vitráž se myje jen hadrem, teleskopická tyč nepomůže
+	var reach := CleaningController.REACH_HIGH + (TELE_BONUS if tele and not w.fragile else 0.0)
 	if h <= reach:
 		return GROUND
 	if h <= CHAIR_FEET + reach:

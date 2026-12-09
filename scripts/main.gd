@@ -48,6 +48,7 @@ func _ready() -> void:
 		[City.ORIGIN + Vector3(-40, 16, 25), City.ORIGIN + Vector3(0, 8, 0)],
 		[Metropolis.ORIGIN + Vector3(-60, 20, 30), Metropolis.ORIGIN + Vector3(0, 40, -10)],
 		[Metropolis.ORIGIN + Vector3(30, 60, 10), Metropolis.ORIGIN + Vector3(-40, 30, -20)],
+		[SpaTown.ORIGIN + Vector3(-20, 12, 30), SpaTown.ORIGIN + Vector3(0, 3, -8)],
 	]
 	for v in views:
 		cam.global_transform = Transform3D(Basis.looking_at(v[1] - v[0], Vector3.UP), v[0])

@@ -113,6 +113,12 @@ func place(w: CleanableWindow, hit: Vector3) -> bool:
 	if not ContractManager.can_clean(w.window_id):
 		Events.toast("Robota přilož jen na okno z rozpracované zakázky.", "info")
 		return false
+	if w.fragile:
+		Events.toast("Na vitráž robota nedávej – olověné spoje by nevydržely. Tady jen hadrem.", "info")
+		return false
+	if w.normal().y > 0.5:
+		Events.toast("Robot drží jen na svislém skle – panely a světlíky umyj sám.", "info")
+		return false
 	if robot_on(w):
 		Events.toast("Na tomhle okně už jeden robot pracuje.", "info")
 		return false

@@ -82,6 +82,11 @@ static func populate(world: Countryside) -> Array[Pedestrians]:
 			{"z": [-8.7, -10.2], "y": 0.08, "x0": -108.0, "x1": 108.0, "count": 13, "dogs": 0.12},
 			{"z": [8.7, 10.2], "y": 0.08, "x0": -108.0, "x1": 108.0, "count": 13, "dogs": 0.12},
 		], [], 904, world.atmosphere))
+	if world.spa:
+		out.append(create(world.spa, [
+			{"z": [-4.85, -5.95], "y": 0.07, "x0": -84.0, "x1": 84.0, "count": 6, "dogs": 0.3},
+			{"z": [4.85, 5.95], "y": 0.07, "x0": -84.0, "x1": 84.0, "count": 6, "dogs": 0.3},
+		], [], 905, world.atmosphere))
 	return out
 
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DirtProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/cleaning/dirt_profile.gd" id="1_dp"]
+
+[resource]
+script = ExtResource("1_dp")
+id = "akvarium_otisky"
+display_name = "Akvárium (otisky rukou a nosů dětí)"
+dust = 0.4
+streaks = 1.0
+drops = 0.3
+bird = 0.0
+mud = 0.0
+grease = 1.7
+pollen = 0.0
+heavy = 0.0

@@ -71,6 +71,7 @@ func _ready() -> void:
 		["Město", func() -> void: _go(City.AREA_ID)],
 		["Horizont", func() -> void: _go("velkomesto")],
 		["Cesmínová", func() -> void: _go(XmasStreet.AREA_ID)],
+		["Vřesná", func() -> void: _go(SpaTown.AREA_ID)],
 	])
 
 

@@ -25,6 +25,7 @@ const VAN_SPOTS := {
 	"mesto": [City.ORIGIN + Vector3(-10.0, 0.0, -4.8), PI * 0.5],
 	"velkomesto": [Metropolis.ORIGIN + Metropolis.VAN_SPOT, PI * 0.5],
 	"cesminova": [XmasStreet.ORIGIN + XmasStreet.VAN_SPOT, PI * 0.5],
+	"vresna": [SpaTown.ORIGIN + SpaTown.VAN_SPOT, PI * 0.5],
 }
 const VAN_ROOF := 2.38
 ## Žebříky na střeše: x posun od osy dodávky.

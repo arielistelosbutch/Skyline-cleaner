@@ -35,6 +35,10 @@ var _rain_exposed := -1   ## -1 nezjištěno, 0 pod střechou, 1 pod širým neb
 ## Zrcadlové sklo (mrakodrapy): 0 = průhledné, 1 = zrcadlo; mirror_tint = barva skla.
 var mirror := 0.0
 var mirror_tint := Color(0.45, 0.6, 0.7)
+## Etapa 11: křehká vitráž – myje se jen hadrem (žádná stěrka, kartáč, tyč ani robot).
+var fragile := false
+## Výška podlahy, ze které se na okno dosahuje (střešní okna a panely stojí na střeše).
+var stand_y := 0.0
 
 
 func _ready() -> void:

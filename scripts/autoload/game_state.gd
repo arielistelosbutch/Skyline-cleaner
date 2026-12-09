@@ -420,6 +420,9 @@ func add_xp(amount: int) -> void:
 		if level >= XmasStreet.UNLOCK_LEVEL and not unlocked_areas.has(XmasStreet.AREA_ID):
 			unlock_area(XmasStreet.AREA_ID)
 			Events.toast("Vánoční zakázka: velká cihlová vila v Cesmínové ulici! Jede tam vánoční autobus z návsi (zelený jízdní řád).", "info")
+		if level >= SpaTown.UNLOCK_LEVEL and not unlocked_areas.has(SpaTown.AREA_ID):
+			unlock_area(SpaTown.AREA_ID)
+			Events.toast("Nová oblast: Lázně Vřesná! Autobus jede z návsi (modrý jízdní řád) – výlohy cukrárny, solární panely, vitráže kostela, palmový skleník a akvária.", "info")
 
 
 ## Kapacita rozprašovače: základ + tlakový rozprašovač + zádová nádrž, × talent Větší nádržka.
@@ -530,6 +533,8 @@ func from_dict(d: Dictionary) -> void:
 		unlocked_areas.append(Metropolis.AREA_ID)
 	if level >= XmasStreet.UNLOCK_LEVEL and not unlocked_areas.has(XmasStreet.AREA_ID):
 		unlocked_areas.append(XmasStreet.AREA_ID)
+	if level >= SpaTown.UNLOCK_LEVEL and not unlocked_areas.has(SpaTown.AREA_ID):
+		unlocked_areas.append(SpaTown.AREA_ID)
 	var s: Dictionary = d.get("stats", {})
 	for k in s:
 		stats[k] = s[k]

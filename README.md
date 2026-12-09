@@ -229,6 +229,18 @@ a seznam u zakázky v tabletu. Když nástroj skoro nečistí, hra po chvíli po
   posune k nejbližšímu kraji bočního okna, místo aby vedla přes něj; židle u psacích stolů a stolů kuchyně,
   kavárny a třídy jsou otočené ke stolu (ve třídě žáci sedí čelem k tabuli).
 
+### Nové zakázky: Lázně Vřesná (Etapa 11)
+
+Od úrovně 6 se odemkne nová oblast **Lázně Vřesná** (autobus i dodávka). Pět zakázek, každá jiná:
+
+- **Cukrárna Šlehačka** (úr. 6) – dvě výlohy a boční okno. Po prvním umytí dostane výloha vánoční výzdobu (stromek, perníková chaloupka, světýlka, vločky, věnec).
+- **Střecha lázeňského domu** (úr. 7) – 8 solárních panelů a 3 střešní světlíky. Na střechu vedou boční dveře s cedulí „↑ STŘECHA“; šikmé sklo se myje s kamerou nad plochou. Roboti na šikmé sklo nejdou.
+- **Kostel sv. Vavřince** (úr. 8) – vitráže, které svítí v noci. Smí se mýt **jen hadrem**: hra sama přepne na nejlepší hadr, který máš, a teleskopické tyče ani roboti tu nefungují.
+- **Palmový skleník** (úr. 9) – 12 tabulí, uvnitř palmy, banánovníky, jezírko.
+- **Akvárium Mořský svět** (úr. 10) – 5 nádrží s rybami a medúzami, plné otisků dětských dlaní.
+
+Kolem je kolonáda s pramenem Vřesenka, park s fontánou a lázeňská třída s chodci.
+
 ### Sváteční pohlazení (Etapa 8)
 - **Sezónní výzdoba** (`scripts/world/decorations.gd`): v zimě světýlka pod okapy obydlených domů, věnce na dveřích,
   vánoční stromy na návsi, v Předměstí, na náměstí v Brodci a v Horizontu a sněhuláci; na jaře a v létě květináče

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ContractData" format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_data.gd" id="1_c"]
+
+[resource]
+script = ExtResource("1_c")
+id = "lz_akvarium"
+title = "Mořský svět – akvária"
+building_type = "Pavilon s akvárii"
+location = "Lázně Vřesná – Mořský svět"
+description = "V Mořském světě se celý týden tiskly k akváriím děti ze školních výletů. Na skle jsou otisky dlaní, nosů i čel – ryby skoro nejsou vidět. Myje se zevnitř pavilonu, z návštěvnické strany. Mastné otisky chtějí odmašťovač."
+dirt_level_text = "Silné (mastné otisky, šmouhy)"
+recommended_equipment = "Odmašťovač a saponát, hadr nebo houbička, stěrka"
+reward_money = 5200
+reward_xp = 760
+bonus_goal = "Nepovinné: hotovo do 25 minut práce = +500 Kč."
+window_ids = PackedStringArray("lz_a1", "lz_a2", "lz_a3", "lz_a4", "lz_a5")
+map_position = Vector2(1942, -2414)
+required_level = 10
+bonus_time_min = 25.0
+bonus_money = 500
+dirt_profile_id = "akvarium_otisky"
