@@ -5652,6 +5652,9 @@ func _shots_ruka(player: Player) -> void:
 			player.hold(id)
 			await _frames(20)
 			await _shot("r_ruka_" + id)
+			if mode == "detail":
+				await _ruka_detail(player, id)
+				continue
 		if mode == "chuze" or t.kind == "spray":
 			continue
 		w.reset_state()
@@ -5672,6 +5675,42 @@ func _shots_ruka(player: Player) -> void:
 		await _shot("r_myti_" + id)
 		player.cleaning.debug_press = false
 		player.end_cleaning()
+
+
+## Detail pěsti z několika stran (RUKA_MODE=detail): vlastní kamera kolem drženého nástroje.
+func _ruka_detail(player: Player, id: String) -> void:
+	var n: Node3D = player.held._items.get(id)
+	if n == null:
+		return
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	cam.near = 0.01
+	get_tree().root.add_child(cam)
+	var pc := player.get_viewport().get_camera_3d()
+	var c := n.global_transform * Vector3(0.0, 0.0, 0.0)
+	if OS.get_environment("RUKA_MARK") != "" and n.has_meta("tune_pivot"):
+		var pv := n.get_meta("tune_pivot") as Node3D
+		var mk := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.006
+		sm.height = 0.012
+		var mm := StandardMaterial3D.new()
+		mm.albedo_color = Color(1, 0, 0)
+		mm.no_depth_test = true
+		mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.material = mm
+		mk.mesh = sm
+		pv.add_child(mk)
+	var views := {"zepredu": Vector3(0, 0, 1), "zleva": Vector3(-1, 0.2, 0.3), "zprava": Vector3(1, 0.2, 0.3), "zhora": Vector3(0, 1, 0.4)}
+	for k in views:
+		var d: Vector3 = pc.global_transform.basis * (views[k] as Vector3).normalized()
+		cam.global_position = c + d * 0.45
+		cam.look_at(c, pc.global_transform.basis.y if k != "zhora" else -pc.global_transform.basis.z)
+		cam.make_current()
+		await _frames(6)
+		await _shot("r_detail_%s_%s" % [id, k])
+	pc.make_current()
+	cam.queue_free()
 
 
 ## Snímky pro GIF (spouštět s --fixed-fps 30): chůze s hadrem v pěsti, pak ruka na okno a mytí.
@@ -5744,6 +5783,21 @@ func _pekne_myti(player: Player) -> void:
 	_check(HandTune.to_json().contains("sponge"), "hodnoty ruky jdou zkopírovat")
 	HandTune.set_tool("sponge", Vector3.ZERO, Vector3.ZERO)
 	_check(not HandTune.tools.has("sponge") and is_equal_approx(HandTune.arm_f("upper"), HandRig.UPPER_LEN), "vynulování nástroje; paže má výchozí délky")
+	# fotky před/po: ruka a nástroje hráče jsou na vrstvě, kterou kamera fotek nevidí
+	_check(player.held.is_in_group("hide_in_photo") and player.hand.is_in_group("hide_in_photo"), "ruka hráče je označená pro fotky")
+	Company._photo_layer(player.held)
+	var vis_ok := true
+	for mi in player.held.find_children("*", "VisualInstance3D", true, false):
+		if (mi as VisualInstance3D).layers & (0xFFFFF & ~Company.HIDE_IN_PHOTO) != 0:
+			vis_ok = false
+	_check(vis_ok and player.camera.cull_mask & Company.HIDE_IN_PHOTO != 0, "ruka na fotkách budov není, ve hře ano")
+	_check(Settings.fov > 75.0 and Settings.fov < 80.0 or FileAccess.file_exists("user://settings.cfg"), "výchozí FOV zhruba v půlce posuvníku")
+	# doladění ruky z F3 se pamatuje i po restartu (user://)
+	HandTune.dirty = false
+	HandTune.set_tool("rag_micro", Vector3(0, 0, 5), Vector3.ZERO)
+	_check(HandTune.dirty, "změna ruky čeká na uložení")
+	HandTune.set_tool("rag_micro", Vector3.ZERO, Vector3.ZERO)
+	HandTune.dirty = false
 	# loket: na plný dosah napnutý, u těla zalomený, kosti drží délku
 	var sh := Vector3.ZERO
 	var e_far := HandRig.arm_ik(sh, Vector3(0, 0, -1.2), HandRig.UPPER_LEN, HandRig.FOREARM_LEN, Vector3.RIGHT)

@@ -107,6 +107,9 @@ func _ready() -> void:
 	_ghost.visible = false
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
+	# ruka, nástroje v ruce i náhled umístění nikdy na fotkách budov (před/po, album)
+	for n in [held, hand, _ghost]:
+		n.add_to_group("hide_in_photo")
 
 	for i in 2:
 		var rm := MeshInstance3D.new()

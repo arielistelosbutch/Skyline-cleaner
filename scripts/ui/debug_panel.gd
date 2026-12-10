@@ -132,7 +132,7 @@ func _build_hand_panel() -> void:
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(b[1])
 		h.add_child(btn)
-	v.add_child(UITheme.label("Natočení i posun platí jen pro nástroj, který držíš. Paži uvidíš při mytí: F3 jde otevřít i u okna.", 12, Color(0.6, 0.66, 0.72)))
+	v.add_child(UITheme.label("Natočení i posun platí jen pro nástroj, který držíš. Paži uvidíš při mytí: F3 jde otevřít i u okna. Změny se ukládají samy.", 12, Color(0.6, 0.66, 0.72)))
 
 
 func _slider(parent: Control, title: String, lo: float, hi: float, step: float) -> HSlider:
@@ -206,6 +206,7 @@ func _arm_changed(key: String, x: float) -> void:
 		HandTune.arm["shoulder"] = [snappedf(sh.x, 0.001), snappedf(sh.y, 0.001), snappedf(sh.z, 0.001)]
 	else:
 		HandTune.arm[key] = snappedf(x, 0.001)
+	HandTune.dirty = true
 
 
 func _row(parent: Control, title: String, buttons: Array) -> void:
@@ -241,14 +242,24 @@ func toggle() -> void:
 	if visible:
 		_sync_hand(true)
 	player.ui_open = visible
+	if not visible:
+		HandTune.save_user()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
 	_refresh()
+
+
+var _save_t := 0.0
 
 
 func _process(_delta: float) -> void:
 	if visible:
 		_refresh()
 		_sync_hand()
+		# doladění ruky se ukládá samo (nejvýš jednou za sekundu, aby posuvník nepsal pořád)
+		_save_t += _delta
+		if HandTune.dirty and _save_t > 1.0:
+			_save_t = 0.0
+			HandTune.save_user()
 
 
 func _refresh() -> void:
