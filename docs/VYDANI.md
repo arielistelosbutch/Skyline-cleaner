@@ -39,7 +39,8 @@ Dokud tam zip není, hry aktualizaci nenabízí.
 
 * Kód: `scripts/autoload/updater.gd` (kontrola, stažení, výměna exe) a `scripts/ui/update_dialog.gd` (okna).
 * Verze hry je v `project.godot` → `config/version`. Při vydání ji nastaví workflow
-  `.github/workflows/release.yml` podle tagu.
+  `.github/workflows/release.yml` podle tagu. V repu ji při každém vydání zvedáme taky,
+  jinak hra spuštěná ze zdrojáků (editor, vlastní export) ukazuje vlevo dole starou verzi.
 * Aktualizace: zip se stáhne, `ClearView.exe` z něj se uloží vedle běžícího exe, běžící se přejmenuje
   na `ClearView.old.exe` a nové jde na jeho místo. Pak se nová verze spustí a stará se ukončí.
   `ClearView.old.exe` smaže až další spuštění. Uložená hra (`%APPDATA%\Godot\app_userdata\…`) zůstává.
