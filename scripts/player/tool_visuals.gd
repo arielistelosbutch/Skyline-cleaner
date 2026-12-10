@@ -14,7 +14,7 @@ const CUFF := Color(0.95, 0.55, 0.16)
 
 ## Úchop v pracovní rukavici kolem rukojeti. V lokálních souřadnicích xf vede
 ## rukojeť po ose Y (poloměr r), dlaň je vpravo vzadu (+X, +Z), prsty ji obejmou zepředu.
-static func grip_hand(b: MeshBuilder, at, r: float) -> void:
+static func grip_hand(b: MeshBuilder, at, r: float, fist_thumb: bool = false) -> void:
 	var xf: Transform3D = at if at is Transform3D else Transform3D(Basis.IDENTITY, at)
 	var R := r + 0.01
 	var pc := Vector3(R * 0.8 + 0.018, -0.004, R * 0.55 + 0.012)
@@ -33,6 +33,16 @@ static func grip_hand(b: MeshBuilder, at, r: float) -> void:
 			_limb(b, prev, p, fr, GLOVE if k < 2 else GLOVE_PALM)
 			b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * fr * 2.1), p), GLOVE, 0.0)
 			prev = p
+	if fist_thumb:
+		# prázdná pěst (hadr): palec leží přes prostřední články prstů, nic netrčí nahoru
+		var f0 := xf * Vector3(R * 0.55, 0.026, R * 0.75)
+		var f1 := xf * Vector3(cos(-0.75) * R * 1.32, 0.03, sin(-0.75) * R * 1.32)
+		var f2 := xf * Vector3(cos(-1.5) * R * 1.3, 0.02, sin(-1.5) * R * 1.3)
+		_limb(b, f0, f1, 0.0125, GLOVE)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.025), f1), GLOVE, 0.0)
+		_limb(b, f1, f2, 0.011, GLOVE)
+		b.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.022), f2), GLOVE, 0.0)
+		return
 	# palec přes prsty
 	var t0 := xf * Vector3(R * 0.3, 0.03, R + 0.01)
 	var t1 := xf * Vector3(-R - 0.004, 0.05, 0.004)
@@ -232,34 +242,40 @@ static func held(t: ToolData) -> Node3D:
 			root.set_meta("tune_pivot", pivot)
 			# pěst posunutá doprava, ať patka dlaně sedí přímo na konci předloktí (Ari 0.11.3)
 			var fist := fist_w - wrist + Vector3(0.027, -0.008, 0.0)
-			cloth.plane = Basis(Vector3.UP, 0.35)
-			cloth.pin_center = Vector2(0.0, cloth.size.y * 0.5 - 0.012)
-			cloth.pin_radii = Vector2(0.034, 0.03)
+			# hadr přehozený přes pěst (Ari 0.11.4): střed leží na hřbetu ruky, okraje
+			# se splývají přes elipsoid kolem dlaně a prstů, z ruky kouká jen palec
+			var gb := Basis(Vector3.UP, -1.72)
+			var hc := fist + gb * Vector3(-0.004, 0.0, 0.03)
+			var top := hc + Vector3(0.0, 0.05, 0.0)
+			cloth.plane = Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, 0.5)
+			cloth.pin_center = Vector2.ZERO
+			cloth.pin_radii = Vector2(0.032, 0.032)
 			cloth.repin()
 			cloth.auto = true
-			# horní okraj látky je schovaný hluboko v pěsti, z ní visí zbytek
-			cloth.auto_offset = Transform3D(Basis.IDENTITY, fist + Vector3(0.004, 0.012 - (cloth.size.y * 0.5 - 0.012), 0.004))
+			cloth.auto_offset = Transform3D(Basis.IDENTITY, top)
+			cloth.coll_center = hc - top
+			cloth.coll_radii = Vector3(0.056, 0.058, 0.056)
+			# zápěstí: kolem konce rukávu (předloktí míří z pivotu ke kameře)
+			var arm_l := pivot.basis.inverse() * arm_dir.normalized()
+			cloth.coll2_center = arm_l * 0.035 - top
+			cloth.coll2_radii = Vector3(0.05, 0.05, 0.05)
 			cloth.mat.albedo_color = t.color
 			pivot.add_child(cloth)
 			var rb := MeshBuilder.new(3)
 			var rc := t.color.darkened(0.08)
-			# zmačkaná látka uvnitř pěsti a cíp nad palcem
-			_limb(rb, fist + Vector3(0, -0.04, 0), fist + Vector3(0, 0.045, 0), 0.017, rc)
-			# cíp nad palcem: pár zmačkaných záhybů, ne koule
-			for q in 4:
-				var qa := q * 1.7
-				var qb := Basis(Vector3.UP, qa) * Basis(Vector3.RIGHT, 0.5 + q * 0.15)
-				rb.add_box(Vector3(0.045 - q * 0.006, 0.006, 0.03), fist + Vector3(cos(qa) * 0.006, 0.06 + q * 0.005, sin(qa) * 0.006), rc.lightened(0.04 * (q % 2)), qb, 0.0)
-			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.04, 0.03, 0.036)), fist + Vector3(0, -0.046, 0)), rc.darkened(0.05), 0.0)
-			# látka prokukuje mezi prsty (záhyby v mezerách mezi články, na přední straně pěsti)
-			var gb := Basis(Vector3.UP, -1.72)
-			for g in 3:
-				var gy := 0.022 - g * 0.022
-				for ga in [-0.75, -1.25]:
-					var a: float = ga + g * 0.08
-					var gp := fist + gb * Vector3(cos(a) * 0.033, gy, sin(a) * 0.033)
-					rb.add("sphere", Transform3D(gb * Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(0.011, 0.009, 0.016)), gp), rc.lightened(0.03 * g), 0.0)
-			grip_hand(rb, Transform3D(Basis(Vector3.UP, -1.72), fist), 0.018)
+			# pěst pod hadrem: jen stín látky (kdyby záhyb odhalil vnitřek), i nad zápěstím
+			var inner := rc.darkened(0.35)
+			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.1, 0.1, 0.1)), hc), inner, 0.0)
+			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.08, 0.06, 0.08)), hc.lerp(Vector3.ZERO, 0.6)), inner, 0.0)
+			# palec přes hadr: vychází z boku pěsti a leží napříč přední horní stranou
+			var t0 := hc + Vector3(0.052, 0.004, 0.034)
+			var t1 := hc + Vector3(0.032, 0.022, 0.054)
+			var t2 := hc + Vector3(0.002, 0.03, 0.058)
+			_limb(rb, t0, t1, 0.0155, GLOVE)
+			rb.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.031), t1), GLOVE, 0.0)
+			_limb(rb, t1, t2, 0.0135, GLOVE)
+			rb.add("sphere", Transform3D(Basis.from_scale(Vector3(0.028, 0.024, 0.028)), t2), GLOVE, 0.0)
+			rb.add("sphere", Transform3D(Basis.from_scale(Vector3.ONE * 0.034), t0), GLOVE, 0.0)
 			pivot.add_child(_mi(rb.commit()))
 			var ab := MeshBuilder.new(3)
 			forearm(ab, wrist, wrist + arm_dir)

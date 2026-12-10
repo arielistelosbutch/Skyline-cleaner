@@ -22,6 +22,12 @@ var pin_radii := Vector2(0.062, 0.07)
 ## Samostatný režim (hadr v ruce při chůzi): rám = globální transformace rodiče.
 var auto := false
 var auto_offset := Transform3D.IDENTITY
+## Elipsoid (v rámu ruky), přes který se látka přehodí – pěst pod hadrem. ZERO = žádný.
+var coll_center := Vector3.ZERO
+var coll_radii := Vector3.ZERO
+## Druhý elipsoid (zápěstí), ať látka splývá přes konec rukávu a ne do něj.
+var coll2_center := Vector3.ZERO
+var coll2_radii := Vector3.ZERO
 ## 0..1 – jak je hadr nasáklý vodou (těžší, víc visí, kape).
 var heavy := 0.0
 
@@ -194,6 +200,20 @@ func step(frame: Transform3D, delta: float, glass_o: Vector3 = Vector3.ZERO, gla
 				var corr := dv * diff / ws
 				_p[a] = pa + corr * wa
 				_p[b] = pb - corr * wb
+			if coll_radii != Vector3.ZERO:
+				var inv := frame.affine_inverse()
+				for k in N * N:
+					if _pinned[k]:
+						continue
+					for e in 2:
+						var cc := coll_center if e == 0 else coll2_center
+						var cr := coll_radii if e == 0 else coll2_radii
+						if cr == Vector3.ZERO:
+							continue
+						var q := (inv * _p[k] - cc) / cr
+						var ql := q.length()
+						if ql < 1.0 and ql > 0.0001:
+							_p[k] = frame * (cc + q / ql * cr)
 			if glass_n != Vector3.ZERO:
 				for k in N * N:
 					if _pinned[k]:
