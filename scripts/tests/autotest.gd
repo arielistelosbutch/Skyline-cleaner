@@ -5639,6 +5639,25 @@ func _shots_ruka(player: Player) -> void:
 		dbg._tool_sliders[2].value = 0.0
 		dbg.toggle()
 		return
+	if mode == "zed":
+		# u zdi: nástroj v ruce nesmí projít stěnou (bez překryvu = jak to bylo dřív)
+		for id in (only.split("|") if only != "" else ["rag_micro", "tele_squeegee", "squeegee_35"]):
+			GameState.set_active(id)
+			player.hold(id)
+			_stand_before(player, w, -0.25, 0.32)
+			player.pitch = deg_to_rad(-8.0)
+			if OS.get_environment("ZED_OPEN") != "":
+				_look(player, Vector3(-28.0, 0.02, -2.0), Vector3(-10.0, 0.6, -2.0))
+			await _frames(30)
+			await _shot("r_zed_" + id)
+			player.viewmodel.set_process(false)
+			player.viewmodel._rect.visible = false
+			player.camera.cull_mask |= ViewmodelOverlay.VIEWMODEL
+			await _frames(5)
+			await _shot("r_zed_bez_" + id)
+			player.camera.cull_mask &= ~ViewmodelOverlay.VIEWMODEL
+			player.viewmodel.set_process(true)
+		return
 	if OS.get_environment("RUKA_GIF") != "":
 		for gid in OS.get_environment("RUKA_GIF").split("|"):
 			await _ruka_gif(player, w, gid)
@@ -5784,13 +5803,20 @@ func _pekne_myti(player: Player) -> void:
 	HandTune.set_tool("sponge", Vector3.ZERO, Vector3.ZERO)
 	_check(not HandTune.tools.has("sponge") and is_equal_approx(HandTune.arm_f("upper"), HandRig.UPPER_LEN), "vynulování nástroje; paže má výchozí délky")
 	# fotky před/po: ruka a nástroje hráče jsou na vrstvě, kterou kamera fotek nevidí
-	_check(player.held.is_in_group("hide_in_photo") and player.hand.is_in_group("hide_in_photo"), "ruka hráče je označená pro fotky")
-	Company._photo_layer(player.held)
+	_check(player.hand.is_in_group("hide_in_photo"), "ruka hráče je označená pro fotky")
+	Company._photo_layer(player.hand)
+	ViewmodelOverlay.tag(player.held)
 	var vis_ok := true
-	for mi in player.held.find_children("*", "VisualInstance3D", true, false):
+	for mi in player.hand.find_children("*", "VisualInstance3D", true, false):
 		if (mi as VisualInstance3D).layers & (0xFFFFF & ~Company.HIDE_IN_PHOTO) != 0:
 			vis_ok = false
+	var vm_ok := true
+	for mi in player.held.find_children("*", "VisualInstance3D", true, false):
+		if (mi as VisualInstance3D).layers != ViewmodelOverlay.VIEWMODEL:
+			vm_ok = false
 	_check(vis_ok and player.camera.cull_mask & Company.HIDE_IN_PHOTO != 0, "ruka na fotkách budov není, ve hře ano")
+	# nástroje v ruce: jen na vrstvě překryvu, hlavní kamera ani fotky je nekreslí (neprojdou zdí)
+	_check(vm_ok and player.camera.cull_mask & ViewmodelOverlay.VIEWMODEL == 0 and player.viewmodel.cam.cull_mask == ViewmodelOverlay.VIEWMODEL, "nástroje v ruce se kreslí navrch (neprojdou zdí)")
 	_check(Settings.fov > 75.0 and Settings.fov < 80.0 or FileAccess.file_exists("user://settings.cfg"), "výchozí FOV zhruba v půlce posuvníku")
 	# doladění ruky z F3 se pamatuje i po restartu (user://)
 	HandTune.dirty = false

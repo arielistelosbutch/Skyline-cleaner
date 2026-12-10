@@ -25,6 +25,7 @@ var camera: Camera3D
 var cleaning: CleaningController
 var hand: HandRig
 var held: HeldItems
+var viewmodel: ViewmodelOverlay
 ## [R] Najít nářadí (main.gd ho nastaví).
 var finder: ToolFinder
 ## Nesený předmět: židle (Chair) nebo žebřík (Ladder).
@@ -94,6 +95,9 @@ func _ready() -> void:
 
 	held = HeldItems.new()
 	camera.add_child(held)
+	# nástroje v ruce se kreslí navrch scény, takže neprojdou zdí (Ari 0.11.6)
+	viewmodel = ViewmodelOverlay.new(self)
+	add_child(viewmodel)
 
 	hand = HandRig.new()
 	add_child(hand)
@@ -108,7 +112,8 @@ func _ready() -> void:
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
 	# ruka, nástroje v ruce i náhled umístění nikdy na fotkách budov (před/po, album)
-	for n in [held, hand, _ghost]:
+	# (nástroje v ruce jsou na vrstvě ViewmodelOverlay, kterou fotky nevidí)
+	for n in [hand, _ghost]:
 		n.add_to_group("hide_in_photo")
 
 	for i in 2:

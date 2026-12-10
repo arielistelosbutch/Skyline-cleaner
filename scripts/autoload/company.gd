@@ -481,7 +481,7 @@ func _render_building(c: ContractData) -> Image:
 	var cam := Camera3D.new()
 	cam.fov = 55.0
 	cam.far = 1500.0
-	cam.cull_mask = 0xFFFFF & ~HIDE_IN_PHOTO
+	cam.cull_mask = 0xFFFFF & ~HIDE_IN_PHOTO & ~ViewmodelOverlay.VIEWMODEL
 	for n in get_tree().get_nodes_in_group("hide_in_photo"):
 		_photo_layer(n)
 	# bez interpolace fyziky – jinak by první snímek mohl vzniknout „cestou" z počátku světa
