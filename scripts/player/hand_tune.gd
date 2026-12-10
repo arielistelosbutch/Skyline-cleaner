@@ -3,33 +3,37 @@ class_name HandTune
 ## Každý nástroj má vlastní natočení (stupně) a posun (m) v ruce při chůzi,
 ## takže úprava jednoho nástroje nerozhodí ostatní. Paže při mytí (délky,
 ## rameno, směr lokte) je společná pro všechny nástroje.
-## Výchozí hodnoty jsou v res://data/hand_tune.json; ze hry spuštěné z editoru
-## je jde uložit zpátky do projektu.
+## Výchozí hodnoty jsou v res://data/hand_tune.json; co hráč v [F3] změní, se samo
+## uloží do user://hand_tune.json a při dalším spuštění načte přes výchozí hodnoty.
+## Ze hry spuštěné z editoru je jde uložit i zpátky do projektu.
 
 const PATH := "res://data/hand_tune.json"
+const USER_PATH := "user://hand_tune.json"
 const ARM_DEFAULT := {"upper": 0.55, "forearm": 0.4, "elbow_down": 0.15, "shoulder": [0.3, -0.34, 0.06]}
 
 static var tools := {}
 static var arm := ARM_DEFAULT.duplicate(true)
 static var _loaded := false
+static var dirty := false
 
 
 static func ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(PATH):
-		return
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if d is Dictionary:
-		var t: Variant = d.get("tools", {})
-		if t is Dictionary:
-			tools = (t as Dictionary).duplicate(true)
-		var a: Variant = d.get("arm", {})
-		if a is Dictionary:
-			for k: String in ARM_DEFAULT:
-				if (a as Dictionary).has(k):
-					arm[k] = a[k]
+	for path in [PATH, USER_PATH]:
+		if not FileAccess.file_exists(path):
+			continue
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if d is Dictionary:
+			var t: Variant = d.get("tools", {})
+			if t is Dictionary:
+				tools = (t as Dictionary).duplicate(true)
+			var a: Variant = d.get("arm", {})
+			if a is Dictionary:
+				for k: String in ARM_DEFAULT:
+					if (a as Dictionary).has(k):
+						arm[k] = a[k]
 
 
 static func rot_deg(id: String) -> Vector3:
@@ -44,6 +48,7 @@ static func pos(id: String) -> Vector3:
 
 static func set_tool(id: String, r: Vector3, p: Vector3) -> void:
 	ensure()
+	dirty = true
 	if r.is_zero_approx() and p.is_zero_approx():
 		tools.erase(id)
 	else:
@@ -62,6 +67,20 @@ static func shoulder() -> Vector3:
 
 static func reset_arm() -> void:
 	arm = ARM_DEFAULT.duplicate(true)
+	dirty = true
+
+
+## Uloží hráčovo doladění do user:// (volá panel F3 průběžně a při zavření).
+static func save_user() -> bool:
+	if not dirty:
+		return true
+	var f := FileAccess.open(USER_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(to_json() + "\n")
+	f.close()
+	dirty = false
+	return true
 
 
 ## Úprava nástroje jako transformace modelu v ruce: posun + natočení kolem pivotu.

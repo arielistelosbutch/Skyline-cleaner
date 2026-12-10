@@ -482,6 +482,8 @@ func _render_building(c: ContractData) -> Image:
 	cam.fov = 55.0
 	cam.far = 1500.0
 	cam.cull_mask = 0xFFFFF & ~HIDE_IN_PHOTO
+	for n in get_tree().get_nodes_in_group("hide_in_photo"):
+		_photo_layer(n)
 	# bez interpolace fyziky – jinak by první snímek mohl vzniknout „cestou" z počátku světa
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	vp.add_child(cam)
@@ -501,6 +503,16 @@ func _render_building(c: ContractData) -> Image:
 	if img == null or img.is_empty():
 		return null
 	return img
+
+
+## Vizuály hráče (ruka, nástroje, hadr, kapky) jen na vrstvě, kterou kamera fotek nevidí.
+## Hlavní kamera vidí všech 20 vrstev, takže ve hře se nic nezmění. Volá se před každou
+## fotkou, protože nástroje a hadry v ruce vznikají průběžně.
+static func _photo_layer(n: Node) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = HIDE_IN_PHOTO
+	for ch in n.get_children():
+		_photo_layer(ch)
 
 
 func _save_album_image(img: Image) -> String:

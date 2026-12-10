@@ -7,7 +7,7 @@ const PATH := "user://settings.cfg"
 var mouse_sensitivity := 0.0024
 var clean_sensitivity := 1.0
 var master_volume := 0.8
-var fov := 72.0
+var fov := 78.0  # Ari 0.11.3: zhruba půlka posuvníku 60–95
 var head_bob := true
 ## Etapa 7: občasné bouřky a ptáci, kteří kápnou na okno (relax hra – jde vypnout).
 var weather_events := true
