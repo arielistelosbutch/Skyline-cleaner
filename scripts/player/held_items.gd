@@ -192,6 +192,10 @@ func _body_speed() -> float:
 
 ## O kolik (m) stáhnout nástroj k tělu podle vzdálenosti překážky před kamerou.
 func _wall_retract() -> float:
+	# nástroje se kreslí navrch scény (ViewmodelOverlay), stěnou neprojdou – nestahovat
+	var pl := get_parent().get_parent() if get_parent() else null
+	if pl and pl.get("viewmodel") != null:
+		return 0.0
 	if not is_inside_tree() or not visible:
 		return 0.0
 	var cam := get_parent() as Node3D
