@@ -79,6 +79,14 @@ jobs:
           test -s build/ClearView.exe
           cd build && zip -9 ClearView-windows.zip ClearView.exe && ls -la
 
+      - name: Otestovat hotové exe (autotest nad exportovanými daty)
+        run: |
+          # Export převádí data (.tres) jinak než editor – jednou tak zmizela okna zakázek
+          # a navigace po přijetí zakázky nic neukazovala. Proto testy běží i nad exe.
+          G=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          timeout 1500 $G --headless --main-pack build/ClearView.exe -- --autotest 2>&1 | tee autotest.log | grep -E "FAIL|výsledek" || true
+          grep -q "výsledek: .* OK, 0 FAIL" autotest.log
+
       - name: Přiložit zip k vydání
         env:
           GH_TOKEN: ${{ github.token }}
